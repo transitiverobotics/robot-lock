@@ -1,0 +1,11 @@
+rundev.sh
+publish.sh
+.npmrc
+_npmrc
+docker.sh
+tmux.sh
+**/node_modules
+**/certs
+tmp
+
+web/
