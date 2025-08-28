@@ -1,0 +1,15 @@
+/* Custom styles for the robot lock switch */
+.lock-switch-locked .form-check-input:checked {
+  background-color: #dc3545 !important; /* Bootstrap danger red */
+  border-color: #dc3545 !important;
+}
+
+.lock-switch-user-locked .form-check-input:checked {
+  background-color: #ffc107 !important; /* Bootstrap warning yellow */
+  border-color: #ffc107 !important;
+}
+
+/* .lock-switch-unlocked .form-check-input {
+  background-color: #28a745 !important; // Bootstrap success green
+  border-color: #28a745 !important;
+} */
