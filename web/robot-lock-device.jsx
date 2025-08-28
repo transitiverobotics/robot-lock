@@ -4,6 +4,7 @@ import { createWebComponent, useTransitive, getLogger, decodeJWT }
   from '@transitive-sdk/utils-web';
 
 import './styles.css';
+import { ToggleButton } from 'react-bootstrap';
 
 const log = getLogger('robot-lock');
 log.setLevel('debug');
@@ -28,6 +29,7 @@ const Device = ({jwt, id, host, ssl}) => {
 
   const deviceData = mqttSync?.data?.getByTopic(`${prefixVersion}/device`);
   const currentUser = decodeJWT(jwt)?.id;
+  //const currentUser = 'amigo';
 
   // Get lock status from data
   const lockedBy = deviceData?.lockedBy;
@@ -66,23 +68,20 @@ const Device = ({jwt, id, host, ssl}) => {
 
   log.debug({prefixVersion, data, TR_PKG_NAME, TR_PKG_VERSION_NS});
 
-  return <div>
-    <div 
-      className={`lock-badge ${isLocked ? 'locked' : 'unlocked'} ${canLock || canUnlock ? 'can-interact' : 'cannot-interact'}`}
-      onClick={canUnlock ? handleUnLock : canLock ? handleLock : undefined}
-    >
-      <div className="lock-status-text">
-        {isLocked ? 'LOCKED' : 'UNLOCKED'}
-      </div>
-      {isLocked && lockedBy && (
-        <div className="locked-by-text">
-          Locked by: {lockedBy === currentUser ? 'YOU' : lockedBy}
-        </div>
-      )}
-    </div>
-    
-  </div>;
+  return <ToggleButton
+    id="lock-toggle"
+    type="checkbox"
+    size="lg"
+    variant={isLocked && lockedBy !== currentUser ? 'danger' : isLocked ? 'warning' : 'success'}
+    checked={isLocked}
+    disabled={!canLock && !canUnlock}
+    onChange={canUnlock ? handleUnLock : canLock ? handleLock : undefined}
+  >
+     {isLocked ? `LOCKED by ${lockedBy === currentUser ? 'YOU' : lockedBy}` : 'UNLOCKED'}
+  </ToggleButton>;
 };
+
+
 const url = (document.currentScript?.src || import.meta?.url)?.replace(/(\.(?:esm\.)?js)(\?.*)?$/, '.css$2');
 createWebComponent(Device, `${capabilityName}-device`, TR_PKG_VERSION, { stylesheets: [
   url,
