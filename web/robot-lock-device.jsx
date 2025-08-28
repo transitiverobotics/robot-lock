@@ -37,6 +37,7 @@ const Device = ({jwt, id, host, ssl}) => {
   
   const canUnlock = isLocked && currentUser && lockedBy === currentUser;
   const canLock = !isLocked && currentUser;
+  const lockedByMe = lockedBy === currentUser;
 
   const handleLock = () => {
     if (!mqttSync || !ready) return;
@@ -69,21 +70,35 @@ const Device = ({jwt, id, host, ssl}) => {
   log.debug({prefixVersion, data, TR_PKG_NAME, TR_PKG_VERSION_NS});
 
   const getSwitchClass = () => {
-    if (lockedBy === currentUser) return 'lock-switch-user-locked';
+    if (lockedByMe) return 'lock-switch-user-locked';
     if (isLocked) return 'lock-switch-locked';
     return 'lock-switch-unlocked';
   };
 
   return <div className={`d-flex align-items-center ${getSwitchClass()}`}>
     <Form.Switch
-      id="lock-switch"
-      size="lg"
+      id='lock-switch'
+      size='lg'
       checked={isLocked}
       disabled={!canLock && !canUnlock}
       onChange={canUnlock ? handleUnLock : canLock ? handleLock : undefined}
     />
-    <span className={`ms-2`}>
-      {isLocked ? `Locked by ${lockedBy === currentUser ? 'you' : lockedBy}` : 'Unlocked'}
+    <span className='ms-1'>
+      {lockedByMe ? (
+        <>
+          <span className='text-warning fw-bold'>LOCKED</span>
+          <span> by you</span>
+        </>
+      ) : isLocked ? (
+        <>
+          <span className='text-danger fw-bold'>LOCKED</span>
+          <span> by {lockedBy}</span>
+        </>
+      ) : (
+        <>
+          <span className='text-success fw-bold'>UNLOCKED</span>
+        </>
+      )}
     </span>
   </div>;
 };
