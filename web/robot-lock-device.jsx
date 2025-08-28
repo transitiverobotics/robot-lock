@@ -68,7 +68,13 @@ const Device = ({jwt, id, host, ssl}) => {
 
   log.debug({prefixVersion, data, TR_PKG_NAME, TR_PKG_VERSION_NS});
 
-  return <div className="d-flex align-items-center">
+  const getSwitchClass = () => {
+    if (lockedBy === currentUser) return 'lock-switch-user-locked';
+    if (isLocked) return 'lock-switch-locked';
+    return 'lock-switch-unlocked';
+  };
+
+  return <div className={`d-flex align-items-center ${getSwitchClass()}`}>
     <Form.Switch
       id="lock-switch"
       size="lg"
@@ -76,8 +82,8 @@ const Device = ({jwt, id, host, ssl}) => {
       disabled={!canLock && !canUnlock}
       onChange={canUnlock ? handleUnLock : canLock ? handleLock : undefined}
     />
-    <span className={`ms-2 fw-bold ${isLocked && lockedBy !== currentUser ? 'text-danger' : isLocked ? 'text-warning' : 'text-success'}`}>
-      {isLocked ? `LOCKED by ${lockedBy === currentUser ? 'YOU' : lockedBy}` : 'UNLOCKED'}
+    <span className={`ms-2`}>
+      {isLocked ? `Locked by ${lockedBy === currentUser ? 'you' : lockedBy}` : 'Unlocked'}
     </span>
   </div>;
 };
