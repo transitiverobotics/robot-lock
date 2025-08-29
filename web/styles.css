@@ -1,12 +1,12 @@
 /* Custom styles for the robot lock switch */
 .lock-switch-locked .form-check-input:checked {
-  background-color: #dc3545 !important; /* Bootstrap danger red */
-  border-color: #dc3545 !important;
+  background-color: var(--bs-danger) !important; /* Bootstrap danger red */
+  border-color: var(--bs-danger) !important;
 }
 
 .lock-switch-user-locked .form-check-input:checked {
-  background-color: #ffc107 !important; /* Bootstrap warning yellow */
-  border-color: #ffc107 !important;
+  background-color: var(--bs-warning) !important; /* Bootstrap warning yellow */
+  border-color: var(--bs-warning) !important;
 }
 
 /* .lock-switch-unlocked .form-check-input {
