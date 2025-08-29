@@ -28,53 +28,47 @@ const Device = ({jwt, id, host, ssl}) => {
   if (!ready || !data) return <StatusComponent />;
 
   const deviceData = mqttSync?.data?.getByTopic(`${prefixVersion}/device`);
-  const currentUser = decodeJWT(jwt)?.userId;
 
-  // Get lock status from data
+  const currentUser = decodeJWT(jwt)?.userId;
   const lockedBy = deviceData?.lockedBy;
   const isLocked = lockedBy ? true : false;
-  
-  const canUnlock = isLocked && currentUser && lockedBy === currentUser;
-  const canLock = !isLocked && currentUser;
   const lockedByMe = currentUser && lockedBy === currentUser;
+  
+  const canToggle = currentUser && ((isLocked && lockedByMe) || (!isLocked));
 
-  const handleLock = () => {
+  const toggleLock = () => {
     if (!mqttSync || !ready) return;
+    let user;
     if (isLocked) {
-      log.warn(`Cannot lock: already locked by another user: ${lockedBy}`);
-      return;
+      log.debug('Unlocking robot');
+      user = null;
+    } else {
+      log.debug('Locking robot');
+      user = currentUser;
     }
-    if (!currentUser) {
-      log.warn('Cannot lock: no current user');
-      return;
-    }
-    log.debug('Locking robot');
-    mqttSync.data.update(`${prefixVersion}/device/lockedBy`, currentUser);
+    mqttSync.data.update(`${prefixVersion}/device/lockedBy`, user);
   };
 
-  const handleUnLock = () => {
-    if (!mqttSync || !ready) return;
-    if (!isLocked) {
-      log.warn('Cannot unlock: already unlocked');
-      return;
+  let statusText, statusClass, switchClass, lockedByText;
+  if (isLocked){
+    statusText = 'LOCKED';
+    if (lockedByMe) {
+      switchClass = 'lock-switch-user-locked';
+      statusClass = 'text-warning';
+      lockedByText = ' by you';
+    } else {
+      switchClass = 'lock-switch-locked';
+      statusClass = 'text-danger';
+      lockedByText = ` by ${lockedBy}`;
     }
-    if (lockedBy !== currentUser) {
-      log.warn(`Cannot unlock: locked by another user: ${lockedBy}`);
-      return;
-    }
-    log.debug('Unlocking robot');
-    mqttSync.data.update(`${prefixVersion}/device/lockedBy`, null);
-  };
+  } else {
+    statusText = 'UNLOCKED';
+    switchClass = 'lock-switch-unlocked';
+    statusClass = 'text-success';
+    lockedByText = '';
+  }
 
-  log.debug({prefixVersion, data, TR_PKG_NAME, TR_PKG_VERSION_NS});
-
-  const getSwitchClass = () => {
-    if (lockedByMe) return 'lock-switch-user-locked';
-    if (isLocked) return 'lock-switch-locked';
-    return 'lock-switch-unlocked';
-  };
-
-  return <div className={`d-flex align-items-center ${getSwitchClass()}`}>
+  return <div className={`d-flex align-items-center ${switchClass}`}>
     <OverlayTrigger
       placement="top"
       overlay={<Tooltip>Missing userId field in JWT</Tooltip>}
@@ -85,27 +79,14 @@ const Device = ({jwt, id, host, ssl}) => {
           id='lock-switch'
           size='lg'
           checked={isLocked}
-          disabled={!canLock && !canUnlock}
-          onChange={canUnlock ? handleUnLock : canLock ? handleLock : undefined}
+          disabled={!canToggle}
+          onChange={toggleLock}
         />
       </span>
     </OverlayTrigger>
     <span className='ms-1'>
-      {lockedByMe ? (
-        <>
-          <span className='text-warning fw-bold'>LOCKED</span>
-          <span> by you</span>
-        </>
-      ) : isLocked ? (
-        <>
-          <span className='text-danger fw-bold'>LOCKED</span>
-          <span> by {lockedBy}</span>
-        </>
-      ) : (
-        <>
-          <span className='text-success fw-bold'>UNLOCKED</span>
-        </>
-      )}
+      <span className={`${statusClass} fw-bold`}>{statusText}</span>
+      <span> {lockedByText}</span>     
     </span>
   </div>;
 };
