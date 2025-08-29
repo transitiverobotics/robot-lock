@@ -4,7 +4,7 @@ import { createWebComponent, useTransitive, getLogger, decodeJWT }
   from '@transitive-sdk/utils-web';
 
 import './styles.css';
-import { Form } from 'react-bootstrap';
+import { Form, OverlayTrigger, Tooltip } from 'react-bootstrap';
 
 const log = getLogger('robot-lock');
 log.setLevel('debug');
@@ -28,8 +28,7 @@ const Device = ({jwt, id, host, ssl}) => {
   if (!ready || !data) return <StatusComponent />;
 
   const deviceData = mqttSync?.data?.getByTopic(`${prefixVersion}/device`);
-  
-  const currentUser = decodeJWT(jwt)?.id;
+  const currentUser = decodeJWT(jwt)?.userId;
 
   // Get lock status from data
   const lockedBy = deviceData?.lockedBy;
@@ -37,7 +36,7 @@ const Device = ({jwt, id, host, ssl}) => {
   
   const canUnlock = isLocked && currentUser && lockedBy === currentUser;
   const canLock = !isLocked && currentUser;
-  const lockedByMe = lockedBy === currentUser;
+  const lockedByMe = currentUser && lockedBy === currentUser;
 
   const handleLock = () => {
     if (!mqttSync || !ready) return;
@@ -76,13 +75,21 @@ const Device = ({jwt, id, host, ssl}) => {
   };
 
   return <div className={`d-flex align-items-center ${getSwitchClass()}`}>
-    <Form.Switch
-      id='lock-switch'
-      size='lg'
-      checked={isLocked}
-      disabled={!canLock && !canUnlock}
-      onChange={canUnlock ? handleUnLock : canLock ? handleLock : undefined}
-    />
+    <OverlayTrigger
+      placement="top"
+      overlay={<Tooltip>Missing userId field in JWT</Tooltip>}
+      show={currentUser ? false : undefined}
+    >
+      <span>
+        <Form.Switch
+          id='lock-switch'
+          size='lg'
+          checked={isLocked}
+          disabled={!canLock && !canUnlock}
+          onChange={canUnlock ? handleUnLock : canLock ? handleLock : undefined}
+        />
+      </span>
+    </OverlayTrigger>
     <span className='ms-1'>
       {lockedByMe ? (
         <>
