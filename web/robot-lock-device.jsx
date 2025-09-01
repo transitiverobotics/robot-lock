@@ -31,26 +31,18 @@ const Device = ({jwt, id, host, ssl}) => {
 
   const currentUser = decodeJWT(jwt)?.userId;
   const lockedBy = deviceData?.lockedBy;
-  const isLocked = lockedBy ? true : false;
   const lockedByMe = currentUser && lockedBy === currentUser;
   
-  const canToggle = currentUser && ((isLocked && lockedByMe) || (!isLocked));
+  const canToggle = currentUser && (lockedByMe || !lockedBy);
 
   const toggleLock = () => {
     if (!mqttSync || !ready) return;
-    let user;
-    if (isLocked) {
-      log.debug('Unlocking robot');
-      user = null;
-    } else {
-      log.debug('Locking robot');
-      user = currentUser;
-    }
-    mqttSync.data.update(`${prefixVersion}/device/lockedBy`, user);
+    log.debug(lockedBy ? 'Unlocking robot' : 'Locking robot');
+    mqttSync.data.update(`${prefixVersion}/device/lockedBy`, lockedBy ? null : currentUser);
   };
 
   let statusText, statusClass, switchClass, lockedByText;
-  if (isLocked){
+  if (lockedBy){
     statusText = 'LOCKED';
     if (lockedByMe) {
       switchClass = 'lock-switch-user-locked';
@@ -78,7 +70,7 @@ const Device = ({jwt, id, host, ssl}) => {
         <Form.Switch
           id='lock-switch'
           size='lg'
-          checked={isLocked}
+          checked={lockedBy}
           disabled={!canToggle}
           onChange={toggleLock}
         />
