@@ -17,20 +17,16 @@ const Device = ({jwt, id, host, ssl}) => {
       capability: TR_PKG_NAME,
       versionNS: TR_PKG_VERSION_NS
     });
-
+  const lockedTopic = `${prefixVersion}/lockedBy`;
   useEffect(() => {
       if (!mqttSync) return;
-      mqttSync.subscribe(`${prefixVersion}/device`);
-      mqttSync.subscribe(`${prefixVersion}/cloud`);
-      mqttSync.publish(`${prefixVersion}/device/lockedBy`);
+      mqttSync.publish(lockedTopic);
     }, [mqttSync]);
 
   if (!ready || !data) return <StatusComponent />;
 
-  const deviceData = mqttSync?.data?.getByTopic(`${prefixVersion}/device`);
-
+  const lockedBy = mqttSync?.data?.getByTopic(lockedTopic);
   const currentUser = decodeJWT(jwt)?.userId;
-  const lockedBy = deviceData?.lockedBy;
   const lockedByMe = currentUser && lockedBy === currentUser;
   
   const canToggle = currentUser && (lockedByMe || !lockedBy);
@@ -38,7 +34,7 @@ const Device = ({jwt, id, host, ssl}) => {
   const toggleLock = () => {
     if (!mqttSync || !ready) return;
     log.debug(lockedBy ? 'Unlocking robot' : 'Locking robot');
-    mqttSync.data.update(`${prefixVersion}/device/lockedBy`, lockedBy ? null : currentUser);
+    mqttSync.data.update(lockedTopic, lockedBy ? null : currentUser);
   };
 
   let statusText, statusClass, switchClass, lockedByText;
