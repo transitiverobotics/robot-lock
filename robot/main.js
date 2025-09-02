@@ -41,8 +41,8 @@ mqttClient.once('connect', (connack) => {
     sliceTopic: 5
   });
 
-  mqttSync.publish('/device/lockedBy');
-  mqttSync.data.subscribePath(`/device/lockedBy`, (value, key) => {
+  mqttSync.publish('/lockedBy');
+  mqttSync.data.subscribePath(`/lockedBy`, (value, key) => {
     log.info('Locked by user:', value);
   });
 
@@ -57,12 +57,12 @@ const ttyListener = () => {
     const key = buffer.toString().trim();
     switch (key[0]) {
       case 'l': // lock the robot
-      mqttSync.data.update(`/device/lockedBy`, 'console-user');
+      mqttSync.data.update(`/lockedBy`, 'console-user');
       log.info('Robot locked from console');
       break;
 
       case 'u': // unlock the robot
-      mqttSync.data.update(`/device/lockedBy`, null);
+      mqttSync.data.update(`/lockedBy`, null);
       log.info('Robot unlocked from console');
       break;
 
