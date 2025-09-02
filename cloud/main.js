@@ -9,10 +9,10 @@ class CloudCapability extends Capability {
       log.debug(`starting cloud cap ${this.fullName}`);
 
       // subscribe to locks
-      this.mqttSync.subscribe(`/+/+/${this.fullName}/device/lockedBy`);
+      this.mqttSync.subscribe(`/+/+/${this.fullName}/lockedBy`);
       
       // log when lock changes
-      this.data.subscribePath(`/+org/+deviceId/${this.fullName}/device/lockedBy`,
+      this.data.subscribePath(`/+org/+deviceId/${this.fullName}/lockedBy`,
         (value, key, {org, deviceId, field}) => {
           log.info(`Device ${deviceId} was lockedBy by ${value} in org ${org}`);
         });
