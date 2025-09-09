@@ -13,3 +13,13 @@
   background-color: #28a745 !important; // Bootstrap success green
   border-color: #28a745 !important;
 } */
+
+/* Lock note text with ellipsis for overflow */
+.lock-note-text {
+  display: inline-block;
+  max-width: 25ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
