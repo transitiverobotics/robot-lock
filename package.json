@@ -28,7 +28,7 @@
     "react-web-component-style-loader": "^0.1.4-alpha"
   },
   "transitiverobotics": {
-    "title": "My new Capability"
+    "title": "Robot Lock"
   },
   "config": {
     "versionNamespace": "minor"
