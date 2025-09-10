@@ -22,4 +22,5 @@
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: top;
+  font-style: italic;
 }

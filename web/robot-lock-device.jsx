@@ -84,7 +84,7 @@ const Device = ({jwt, id, host, ssl}) => {
       </span>
       { lockedBy && !lockedByMe && lockNote &&
         <span className='ms-1'>
-          Note: <OverlayTrigger
+          <OverlayTrigger
             placement="top"
             overlay={<Tooltip>{lockNote}</Tooltip>}
             show={lockNote.length > 25 ? undefined : false}
