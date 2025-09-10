@@ -42,45 +42,35 @@ const Device = ({jwt, id, host, ssl}) => {
     mqttSync.data.update(lockNoteTopic, lockedBy ? null : myLockNote.trim() || null);
   };
 
-  let statusText, statusClass, switchClass, lockedByText;
-  if (lockedBy){
-    statusText = 'LOCKED';
-    if (lockedByMe) {
-      switchClass = 'lock-switch-user-locked';
-      statusClass = 'text-warning';
-      lockedByText = ' by you';
-    } else {
-      switchClass = 'lock-switch-locked';
-      statusClass = 'text-danger';
-      lockedByText = ` by ${lockedBy}`;
-    }
-  } else {
-    statusText = 'UNLOCKED';
-    switchClass = 'lock-switch-unlocked';
-    statusClass = 'text-success';
-    lockedByText = '';
-  }
+  const statusText = lockedBy ? 'LOCKED' : 'UNLOCKED';
+  const statusClass = lockedBy ? (lockedByMe ? 'text-warning' : 'text-danger') : 'text-success';
+  const switchClass = lockedBy ?
+    (lockedByMe ? 'lock-switch-user-locked' : 'lock-switch-locked') :
+    'lock-switch-unlocked';
+  const lockedByText = lockedBy ?
+    ((lockedByMe && currentUser !== 'Anonymous') ? ' by you' : ` by ${lockedBy}`) :
+    '';
 
   return <div className={switchClass}>
     <div className="d-flex align-items-center">
-      <OverlayTrigger
-        placement="top"
-        overlay={<Tooltip>Missing userId field in JWT</Tooltip>}
-        show={currentUser ? false : undefined}
-      >
-        <span>
-          <Form.Switch
-            id='lock-switch'
-            size='lg'
-            checked={lockedBy}
-            disabled={!canToggle}
-            onChange={toggleLock}
-          />
-        </span>
-      </OverlayTrigger>
+      <span>
+        <Form.Switch
+          id='lock-switch'
+          size='lg'
+          checked={lockedBy}
+          disabled={!canToggle}
+          onChange={toggleLock}
+        />
+      </span>
       <span className='ms-1'>
         <span className={`${statusClass} fw-bold`}>{statusText}</span>
-        <span> {lockedByText}</span>     
+        <OverlayTrigger
+          placement="top"
+          overlay={<Tooltip>UserId field not set</Tooltip>}
+          show={(lockedByMe && currentUser == 'Anonymous') ? undefined : false}
+        >
+          <span> {lockedByText}</span>     
+        </OverlayTrigger>
       </span>
       { lockedBy && !lockedByMe && lockNote &&
         <span className='ms-1'>
