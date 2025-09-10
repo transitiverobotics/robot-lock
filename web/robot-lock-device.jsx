@@ -30,7 +30,7 @@ const Device = ({jwt, id, host, ssl}) => {
 
   const lockedBy = mqttSync?.data?.getByTopic(lockedTopic);
   const lockNote = mqttSync?.data?.getByTopic(lockNoteTopic) || '';
-  const currentUser = decodeJWT(jwt)?.userId;
+  const currentUser = decodeJWT(jwt)?.userId || 'Anonymous';
   const lockedByMe = currentUser && lockedBy === currentUser;
   
   const canToggle = currentUser && (lockedByMe || !lockedBy);
