@@ -34,77 +34,47 @@ const path = require('path');
 
 let currentLockStatus = null;
 
+// Use /etc/profile.d for status file and integration
+const SYSTEM_STATUS_FILE = '/etc/robot-lock-status';
+const PROFILED_SCRIPT = '/etc/profile.d/robot-lock.sh';
+
 const updateSystemPrompt = (lockedBy) => {
   currentLockStatus = lockedBy;
-  let promptStatus = ""
-  
-  if (lockedBy) {
-    promptStatus = `🔒 LOCKED by ${lockedBy}`;
-  }
+  const promptStatus = lockedBy ? `🔒 LOCKED by ${lockedBy}` : '';
 
   try {
-    const homeDir = os.homedir();
-    const statusFile = path.join(homeDir, '.robot-lock-status');
-    
     // Write status to file that bash can read
-    fs.writeFileSync(statusFile, promptStatus);
-    
-    log.debug('Updated system prompt file:', statusFile);
+    fs.writeFileSync(SYSTEM_STATUS_FILE, promptStatus, { mode: 0o644 });
+    log.debug('Updated system prompt file:', SYSTEM_STATUS_FILE);
   } catch (error) {
     log.error('Failed to update system prompt:', error.message);
   }
 };
 
-// Setup bash integration automatically
-const setupBashIntegration = () => {
+const setupProfileDIntegration = () => {
   try {
-    const homeDir = os.homedir();
-    const bashrc = path.join(homeDir, '.bashrc');
-    const statusFile = path.join(homeDir, '.robot-lock-status');
-    
-    // Create initial status file
-    if (!fs.existsSync(statusFile)) {
-      fs.writeFileSync(statusFile, '');
+    // Create initial status file if not exists
+    if (!fs.existsSync(SYSTEM_STATUS_FILE)) {
+      fs.writeFileSync(SYSTEM_STATUS_FILE, '', { mode: 0o644 });
     }
-    
-    // Check if integration is already set up
-    let bashrcContent = '';
-    if (fs.existsSync(bashrc)) {
-      bashrcContent = fs.readFileSync(bashrc, 'utf8');
-    }
-    
-    if (!bashrcContent.includes('robot-lock-status')) {
-      const integration = `
+
+    // Create /etc/profile.d/robot-lock.sh, replacing PROMPT_COMMAND with inline $(...) PS1
+    const integration = `
 # Robot lock status integration (added by robot-lock capability)
-# Save original PS1 if not already saved
-if [[ -z "$ORIGINAL_PS1" ]]; then
+if [ -z "$ORIGINAL_PS1" ]; then
     export ORIGINAL_PS1="$PS1"
 fi
 
-__update_robot_prompt() {
-    local status=""
-    if [[ -f "$HOME/.robot-lock-status" ]]; then
-      status=$(cat "$HOME/.robot-lock-status" 2>/dev/null)
-      if [[ -n "$status" ]]; then
-          status="[$status] "
-      fi
-    fi
-    export PS1="$status$ORIGINAL_PS1"
-}
-
-# Update prompt before each command (only add if not already present)
-if [[ "$PROMPT_COMMAND" != *"__update_robot_prompt"* ]]; then
-    export PROMPT_COMMAND="__update_robot_prompt\${PROMPT_COMMAND:+;\$PROMPT_COMMAND}"
-fi
+robot_lock_ps1_part='$(status=""; [ -f /etc/robot-lock-status ] && status=$(cat /etc/robot-lock-status 2>/dev/null); [ -n "$status" ] && echo "[$status] ")'
+export PS1="\${robot_lock_ps1_part}\${ORIGINAL_PS1}"
 `;
-      
-      fs.appendFileSync(bashrc, integration);
-      log.info('Added robot lock status integration to ~/.bashrc');
-      log.info('To apply immediately, run: source ~/.bashrc');
-    }
-    
+
+    // Always overwrite to ensure up-to-date config
+    fs.writeFileSync(PROFILED_SCRIPT, integration, { mode: 0o755 });
+    log.info('Wrote robot lock status integration to /etc/profile.d/robot-lock.sh');
+    log.info('To apply immediately, run: source /etc/profile.d/robot-lock.sh');
   } catch (error) {
-    log.error('Failed to setup bash integration:', error.message);
+    log.error('Failed to setup profile.d integration:', error.message);
   }
 };
 
@@ -112,8 +82,8 @@ let mqttSync;
 mqttClient.once('connect', (connack) => {
   log.debug('connected to mqtt broker', connack);
 
-  // Setup bash integration on first run
-  setupBashIntegration();
+  // Setup /etc/profile.d integration on first run
+  setupProfileDIntegration();
 
   mqttSync = new MqttSync({mqttClient, ignoreRetain: true,
     // Slices off the first N fields of the topic, i.e., our client NS
