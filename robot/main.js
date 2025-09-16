@@ -56,6 +56,7 @@ const setupBashIntegration = () => {
   try {
     log.info('Setting up bash integration...');    
     const integrationScript ='../../../../robot-lock-prompt.sh';
+    const templateScript = './robot-lock-prompt.sh';
     
      // Create initial status file
     if (!fs.existsSync(statusFile)) {
@@ -66,31 +67,13 @@ const setupBashIntegration = () => {
       log.info('Status file already exists');
     }
     
- // Create the shell integration script
-        const shellScript = `#!/bin/bash
-# Robot lock status integration script
-
-# Directory where this script lives
-SCRIPT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
-
-# Status file is always next to this script
-export ROBOT_LOCK_STATUS_FILE="$SCRIPT_DIR/.robot-lock-status"
-
-# Function to get robot lock status
-get_robot_lock_status() {
-    if [ -f "$ROBOT_LOCK_STATUS_FILE" ]; then
-        cat "$ROBOT_LOCK_STATUS_FILE" 2>/dev/null
-    fi
-}
-
-# Add to PS1 if not already present
-if [[ "$PS1" != *"get_robot_lock_status"* ]]; then
-    PS1="\\$(get_robot_lock_status)$PS1"
-fi
-`;
-    
-    fs.writeFileSync(integrationScript, shellScript);
-    log.info('Shell integration script created successfully');
+    // Copy the template script to the final destination
+    if (fs.existsSync(templateScript)) {
+      fs.copyFileSync(templateScript, integrationScript);
+      log.info('Shell integration script copied successfully');
+    } else {
+      log.error('Template script not found:', templateScript);
+    }
     
   } catch (error) {
     log.error('Failed to setup bash integration:', error.message);
