@@ -9,12 +9,12 @@ export ROBOT_LOCK_STATUS_FILE="$SCRIPT_DIR/.robot-lock-status"
 
 # Function to get robot lock status
 get_robot_lock_status() {
-    if [ -f "$ROBOT_LOCK_STATUS_FILE" ]; then
-        cat "$ROBOT_LOCK_STATUS_FILE" 2>/dev/null
-    fi
+  if [ -f "$ROBOT_LOCK_STATUS_FILE" ]; then
+    cat "$ROBOT_LOCK_STATUS_FILE" 2>/dev/null
+  fi
 }
 
 # Add to PS1 if not already present
 if [[ "$PS1" != *"get_robot_lock_status"* ]]; then
-    PS1="\\$(get_robot_lock_status)$PS1"
+  PS1="\\$(get_robot_lock_status)$PS1"
 fi
