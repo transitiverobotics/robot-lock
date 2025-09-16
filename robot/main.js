@@ -32,12 +32,14 @@ const statusFile = '../../../../.robot-lock-status';
 
 let currentLockStatus = null;
 
+// Updates the system prompt file with the current lock status
 const updateSystemPrompt = (lockedBy) => {
+  log.info('Updating system prompt, lockedBy:', lockedBy);
   currentLockStatus = lockedBy;
   let promptStatus = ""
   
   if (lockedBy) {
-    promptStatus = `[🔒 LOCKED by ${lockedBy}]`;
+    promptStatus = `[🔒 LOCKED by ${lockedBy}] `;
   }
 
   try {
@@ -49,11 +51,11 @@ const updateSystemPrompt = (lockedBy) => {
   }
 };
 
-// Setup bash integration automatically
+// Creates a script that can be sourced to show lock status in the prompt
 const setupBashIntegration = () => {
   try {
     log.info('Setting up bash integration...');    
-    const integrationScript ='../../../../.robot-lock-prompt.sh';
+    const integrationScript ='../../../../robot-lock-prompt.sh';
     
      // Create initial status file
     if (!fs.existsSync(statusFile)) {
@@ -83,13 +85,11 @@ get_robot_lock_status() {
 
 # Add to PS1 if not already present
 if [[ "$PS1" != *"get_robot_lock_status"* ]]; then
-    PS1="\\$(get_robot_lock_status) $PS1"
+    PS1="\\$(get_robot_lock_status)$PS1"
 fi
 `;
     
     fs.writeFileSync(integrationScript, shellScript);
-    fs.chmodSync(integrationScript, '755'); // Make executable
-    
     log.info('Shell integration script created successfully');
     
   } catch (error) {
@@ -111,10 +111,8 @@ mqttClient.once('connect', (connack) => {
   });
 
   mqttSync.publish('/lockedBy');
-  mqttSync.data.subscribePath(`/lockedBy`, (value, key) => {
-    log.info('Locked by user:', value);
-    updateSystemPrompt(value);
-  });
+  mqttSync.data.subscribePath('/lockedBy', updateSystemPrompt);
+  updateSystemPrompt(mqttSync.data.getByTopic('/lockedBy'));
 
   // totally optional: a handy tool for runtime control from the console
   ttyListener();
