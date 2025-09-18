@@ -1,10 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 
-import { createWebComponent, useTransitive, getLogger, decodeJWT }
+import _ from 'lodash';
+import { Form, OverlayTrigger, Tooltip } from 'react-bootstrap';
+
+import { createWebComponent, useTransitive, getLogger, decodeJWT, topicToPath }
   from '@transitive-sdk/utils-web';
 
 import './styles.css';
-import { Form, OverlayTrigger, Tooltip } from 'react-bootstrap';
 
 const log = getLogger('robot-lock');
 log.setLevel('debug');
@@ -12,43 +14,44 @@ log.setLevel('debug');
 const [scope, capabilityName] = TR_PKG_NAME.split('/');
 
 const Device = ({jwt, id, host, ssl}) => {
-  const [myLockNote, setMyLockNote] = React.useState('');
+
+  const [mylockMessage, setMylockMessage] = useState('');
+
   const { mqttSync, data, ready, StatusComponent, prefixVersion } =
     useTransitive({ jwt, id, host, ssl,
       capability: TR_PKG_NAME,
       versionNS: TR_PKG_VERSION_NS
     });
-  const lockedTopic = `${prefixVersion}/lockedBy`;
-  const lockNoteTopic = `${prefixVersion}/lockNote`;
+
+  const lockTopic = `${prefixVersion}/lock`;
+
   useEffect(() => {
       if (!mqttSync) return;
-      mqttSync.publish(lockedTopic);
-      mqttSync.publish(lockNoteTopic);
+      mqttSync.subscribe(lockTopic);
+      mqttSync.publish(lockTopic, {atomic: true});
     }, [mqttSync]);
 
   if (!ready || !data) return <StatusComponent />;
 
-  const lockedBy = mqttSync?.data?.getByTopic(lockedTopic);
-  const lockNote = mqttSync?.data?.getByTopic(lockNoteTopic) || '';
+  const lock = _.get(data, topicToPath(lockTopic));
   const currentUser = decodeJWT(jwt)?.userId || 'Anonymous';
-  const lockedByMe = currentUser && lockedBy === currentUser;
-  
-  const canToggle = currentUser && (lockedByMe || !lockedBy);
+  const lockedByMe = currentUser && lock?.by === currentUser;
+  const canToggle = currentUser && (lockedByMe || !lock?.by);
 
   const toggleLock = () => {
     if (!mqttSync || !ready) return;
-    log.debug(lockedBy ? 'Unlocking robot' : 'Locking robot');
-    mqttSync.data.update(lockedTopic, lockedBy ? null : currentUser);
-    mqttSync.data.update(lockNoteTopic, lockedBy ? null : myLockNote.trim() || null);
+    log.debug(lock?.by ? 'Unlocking robot' : 'Locking robot');
+    mqttSync.data.update(lockTopic, lock?.by ? null :
+      { by: currentUser, message: mylockMessage.trim() });
   };
 
-  const statusText = lockedBy ? 'LOCKED' : 'UNLOCKED';
-  const statusClass = lockedBy ? (lockedByMe ? 'text-warning' : 'text-danger') : 'text-success';
-  const switchClass = lockedBy ?
+  const statusText = lock ? 'LOCKED' : 'UNLOCKED';
+  const statusClass = lock ? (lockedByMe ? 'text-warning' : 'text-danger') : 'text-success';
+  const switchClass = lock ?
     (lockedByMe ? 'lock-switch-user-locked' : 'lock-switch-locked') :
     'lock-switch-unlocked';
-  const lockedByText = lockedBy ?
-    ((lockedByMe && currentUser !== 'Anonymous') ? ' by you' : ` by ${lockedBy}`) :
+  const lockedByText = lock ?
+    ((lockedByMe && currentUser !== 'Anonymous') ? ' by you' : ` by ${lock.by}`) :
     '';
 
   return <div className={switchClass}>
@@ -57,7 +60,7 @@ const Device = ({jwt, id, host, ssl}) => {
         <Form.Switch
           id='lock-switch'
           size='lg'
-          checked={lockedBy}
+          checked={!!lock}
           disabled={!canToggle}
           onChange={toggleLock}
         />
@@ -69,23 +72,23 @@ const Device = ({jwt, id, host, ssl}) => {
           overlay={<Tooltip>UserId field not set</Tooltip>}
           show={(lockedByMe && currentUser == 'Anonymous') ? undefined : false}
         >
-          <span> {lockedByText}</span>     
+          <span> {lockedByText}</span>
         </OverlayTrigger>
       </span>
-      { lockedBy && !lockedByMe && lockNote &&
+      { lock && !lockedByMe && lock.message &&
         <span className='ms-1'>
           <OverlayTrigger
             placement="top"
-            overlay={<Tooltip>{lockNote}</Tooltip>}
-            show={lockNote.length > 25 ? undefined : false}
+            overlay={<Tooltip>{lock.message}</Tooltip>}
+            show={lock.message.length > 25 ? undefined : false}
           >
-            <span className='lock-note-text'>{lockNote || <i>(none)</i>}</span>
+            <span className='lock-note-text'>{lock.message || <i>(none)</i>}</span>
           </OverlayTrigger>
         </span>
       }
     </div>
     <div>
-      { (!lockedBy || lockedByMe) &&
+      { (!lock || lockedByMe) &&
         <OverlayTrigger
           placement="top"
           overlay={<Tooltip>To edit note, unlock, edit and then lock again</Tooltip>}
@@ -94,17 +97,17 @@ const Device = ({jwt, id, host, ssl}) => {
           <Form.Control
             id="note-input"
             type="input"
-            value={lockedByMe ? lockNote : myLockNote}
+            value={lockedByMe ? lock.message : mylockMessage}
             placeholder="Optional lock note"
             className="mt-2"
             size="sm"
             style={{maxWidth: '25ch'}}
-            onChange={(e) => setMyLockNote(e.target.value)}
+            onChange={(e) => setMylockMessage(e.target.value)}
             disabled={lockedByMe}
           />
         </OverlayTrigger>
       }
-    </div>   
+    </div>
   </div>;
 };
 

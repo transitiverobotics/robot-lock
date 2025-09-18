@@ -6,7 +6,6 @@ const { MqttSync, getLogger, getPackageVersionNamespace } =
 const _ = require('lodash');
 const fs = require('fs');
 
-
 const log = getLogger('main');
 log.setLevel('debug');
 
@@ -27,65 +26,39 @@ const mqttClient  = mqtt.connect(MQTT_HOST, {
 mqttClient.on('error', console.log);
 mqttClient.on('disconnect', console.log);
 
-// const capabilityDir = `${os.homedir()}/.transitive/packages/${process.env.npm_package_name}`;
-const statusFile = '../../../../.robot-lock-status';
+// find package folder (in dev: current directory)
+const baseDir = process.cwd().startsWith('/home/transitive') ?
+  '/home/transitive' : process.cwd();
+const statusFile = `${baseDir}/.robot-lock-status`;
+const lockFile = `${baseDir}/.robot-lock`;
+const messageFile = `${baseDir}/.robot-lock-message`;
 
-let currentLockStatus = null;
-
-// Updates the system prompt file with the current lock status
-const updateSystemPrompt = (lockedBy) => {
-  log.info('Updating system prompt, lockedBy:', lockedBy);
-  currentLockStatus = lockedBy;
-  let promptStatus = ""
-  
-  if (lockedBy) {
-    promptStatus = `[🔒 LOCKED by ${lockedBy}] `;
-  }
+/** Updates the system prompt file with the current lock status */
+const update = (lock = null) => {
+  log.info('Updating:', lock);
+  const promptStatus = lock ? `🔒 by ${lock.by} ` : '🔓 ';
 
   try {
-    // Write status to file
-    fs.writeFileSync(statusFile, promptStatus);    
+    fs.writeFileSync(statusFile, promptStatus);
+    if (lock) {
+      fs.writeFileSync(lockFile, lock.by);
+      fs.writeFileSync(messageFile, lock.message);
+    } else {
+      fs.rmSync(lockFile, {force: true});
+      fs.rmSync(messageFile, {force: true});
+    }
     log.debug('Successfully updated system prompt file:', statusFile);
   } catch (error) {
     log.error('Failed to update system prompt:', error.message);
   }
 };
 
-// Creates a script that can be sourced to show lock status in the prompt
-const setupBashIntegration = () => {
-  try {
-    log.info('Setting up bash integration...');    
-    const integrationScript ='../../../../robot-lock-prompt.sh';
-    const templateScript = './robot-lock-prompt.sh';
-    
-     // Create initial status file
-    if (!fs.existsSync(statusFile)) {
-      log.info('Creating initial status file:', statusFile);
-      fs.writeFileSync(statusFile, '');
-      log.info('Status file created successfully');
-    } else {
-      log.info('Status file already exists');
-    }
-    
-    // Copy the template script to the final destination
-    if (fs.existsSync(templateScript)) {
-      fs.copyFileSync(templateScript, integrationScript);
-      log.info('Shell integration script copied successfully');
-    } else {
-      log.error('Template script not found:', templateScript);
-    }
-    
-  } catch (error) {
-    log.error('Failed to setup bash integration:', error.message);
-  }
-};
 
 let mqttSync;
 mqttClient.once('connect', (connack) => {
   log.debug('connected to mqtt broker', connack);
 
-  // Setup bash integration on first run
-  setupBashIntegration();
+  update(); // create file with empty message
 
   mqttSync = new MqttSync({mqttClient, ignoreRetain: true,
     // Slices off the first N fields of the topic, i.e., our client NS
@@ -93,9 +66,9 @@ mqttClient.once('connect', (connack) => {
     sliceTopic: 5
   });
 
-  mqttSync.publish('/lockedBy');
-  mqttSync.data.subscribePath('/lockedBy', updateSystemPrompt);
-  updateSystemPrompt(mqttSync.data.getByTopic('/lockedBy'));
+  mqttSync.publish('/lock');
+  mqttSync.data.subscribePath('/lock', update);
+  update(mqttSync.data.getByTopic('/lock'));
 
   // totally optional: a handy tool for runtime control from the console
   ttyListener();
@@ -108,17 +81,13 @@ const ttyListener = () => {
     const key = buffer.toString().trim();
     switch (key[0]) {
       case 'l': // lock the robot
-        mqttSync.data.update(`/lockedBy`, 'console-user');
-        mqttSync.data.update(`/lockNote`, null);
+        mqttSync.data.update(`/lock`, {by: 'console-user', message: 'console-test'});
         log.info('Robot locked from console');
-        updateSystemPrompt('console-user');
         break;
 
       case 'u': // unlock the robot
-        mqttSync.data.update(`/lockedBy`, null);
-        mqttSync.data.update(`/lockNote`, null);
+        mqttSync.data.update(`/lock`, null);
         log.info('Robot unlocked from console');
-        updateSystemPrompt(null);
         break;
 
       case 'h': // help
