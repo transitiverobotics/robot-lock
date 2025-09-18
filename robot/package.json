@@ -2,12 +2,13 @@
   "main": "main.js",
   "scripts": {
     "test": "jest --watch *.test.js",
+    "prestart": "if [ -e /home/transitive ]; then cp -u robot-lock-prompt.sh /home/transitive; fi",
     "start": "node --preserve-symlinks $NODE_ARGS main.js",
     "preall": "[ ! -e preall.sh ] || bash preall.sh"
   },
   "author": "",
   "license": "UNLICENSED",
   "dependencies": {
-    "@transitive-sdk/utils": "^0.9.5"
+    "@transitive-sdk/utils": "^0.14.4"
   }
 }

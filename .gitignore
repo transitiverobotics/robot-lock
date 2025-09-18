@@ -142,3 +142,6 @@ vite.config.ts.timestamp-*
 *.key
 *.crt
 *.csr
+
+robot/.robot-lock*
+
