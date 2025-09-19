@@ -9,6 +9,6 @@ A capability that lets you indicate to team members that you "locked" a robot. T
 
 In addition to showing the lock status in the UI component, which you can embed in your own dashboards wherever you want, it also lets you add the current lock status to the `PS1` (shell prompt) on the robot. To set this up just add the following to your `.bashrc` (or similar for other shells):
 ```shell
-. ~/.transitive/packages/@transitive-robotics/robot-lock/robot-lock-status.sh
+. ~/.transitive/packages/@transitive-robotics/robot-lock/robot-lock-prompt.sh
 ```
 If you are running the capability in a Docker container and want the prompt on the host to be set as well, you can, just use the host-mounted path above instead, i.e., whatever path you used with docker's `-v $THE_PATH:/root/.transitive` (or analogously for Docker Compose).
