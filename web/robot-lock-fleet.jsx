@@ -1,20 +1,33 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import _ from 'lodash';
 
-import { createWebComponent, useTransitive, getLogger, pathToTopic }
+import { createWebComponent, useTransitive, getLogger, pathToTopic, decodeJWT, mergeVersions}
   from '@transitive-sdk/utils-web';
+import { Lock } from './Lock';
+import { Stack } from 'react-bootstrap';
 
 const log = getLogger('webrtc-video');
 log.setLevel('debug');
 
 const [scope, capabilityName] = TR_PKG_NAME.split('/');
 
-const styles = {
-};
+const STALE_THRESHOLD = 3 * 24 * 60 * 60 * 1e3;
+const WARNING_THRESHOLD = 1.15 * 60 * 1e3;
+
+/** get heartbeat level (index into `levels`) */
+export const heartbeatLevel = (heartbeat) => {
+  const timediff = Date.now() - (new Date(heartbeat));
+  return timediff > STALE_THRESHOLD ? 2
+  : timediff > WARNING_THRESHOLD ? 1
+  : 0;
+}
+
+const compareHeartbeat = (a, b) =>
+  heartbeatLevel(a.status?.heartbeat) - heartbeatLevel(b.status?.heartbeat);
 
 const Fleet = ({jwt, id, host, ssl}) => {
-
   const { mqttSync, data, ready, StatusComponent } =
-    useTransitive({ jwt, id, host, ssl,
+  useTransitive({ jwt, id, host, ssl,
       capability: TR_PKG_NAME,
       versionNS: TR_PKG_VERSION_NS
     });
@@ -24,12 +37,42 @@ const Fleet = ({jwt, id, host, ssl}) => {
       const anyDevice =
         pathToTopic([id, '+', scope, capabilityName, TR_PKG_VERSION_NS]);
       mqttSync.subscribe(`${anyDevice}/device`);
+      mqttSync.subscribe(`/${id}/+/@transitive-robotics/_robot-agent/#`,
+      (err) => err && log.warn(err));
     }, [mqttSync]);
 
-  return <div>
-    <StatusComponent />
-    Work in progress...
-  </div>;
+  if (!ready || !data) return <StatusComponent />;
+
+  // merge all robot-agent versions' data and sort by hostname
+  const fleetWithLockCapability = _.map(data[id], (device, deviceId) => {
+      if (deviceId.startsWith('_')) return; // ignore _fleet
+      const agentData = device?.['@transitive-robotics']?.['_robot-agent'];
+      return {
+        id: deviceId,
+        status: mergeVersions(agentData, 'status').status,
+        info: mergeVersions(agentData, 'info').info,
+      }
+    }).filter(Boolean)
+      .filter(d => d?.status?.runningPackages?.[scope]?.[capabilityName])
+      .sort((a, b) => a.info.os?.hostname?.localeCompare(b.info.os?.hostname))
+      .sort(compareHeartbeat);
+
+  const currentUser = decodeJWT(jwt)?.userId || 'Anonymous';
+
+  return <Stack gap={3}>
+      {fleetWithLockCapability.map((robot) => 
+        <div key={robot.id}>
+          <span className='fw-bold'>{robot?.info?.os?.hostname || robot.id}</span>
+          <Lock mqttSync={mqttSync} data={data}
+            prefixVersion={`/${id}/${robot.id}/${scope}/${capabilityName}/${TR_PKG_VERSION_NS}`}
+            currentUser={currentUser}
+          />
+        </div>
+      )}
+  </Stack>
 };
 
-createWebComponent(Fleet, `${capabilityName}-fleet`, ['jwt']);
+const url = (document.currentScript?.src || import.meta?.url)?.replace(/(\.(?:esm\.)?js)(\?.*)?$/, '.css$2');
+createWebComponent(Fleet, `${capabilityName}-fleet`, TR_PKG_VERSION, { stylesheets: [
+  url,
+]});
