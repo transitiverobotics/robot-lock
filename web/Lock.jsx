@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
 import _ from 'lodash';
-import { Form, OverlayTrigger, Tooltip } from 'react-bootstrap';
+import { FloatingLabel, Form, OverlayTrigger, Tooltip } from 'react-bootstrap';
 
 import { getLogger, topicToPath } from '@transitive-sdk/utils-web';
 
@@ -39,7 +39,7 @@ export const Lock = ({mqttSync, data, prefixVersion, currentUser}) => {
     '';
 
   return <div className={switchClass}>
-    <div className="d-flex align-items-center">
+    <div className='d-flex align-items-center'>
       <span>
         <Form.Switch
           id='lock-switch'
@@ -52,7 +52,7 @@ export const Lock = ({mqttSync, data, prefixVersion, currentUser}) => {
       <span className='ms-1'>
         <span className={`${statusClass} fw-bold`}>{statusText}</span>
         <OverlayTrigger
-          placement="top"
+          placement='top'
           overlay={<Tooltip>UserId field not set</Tooltip>}
           show={(lockedByMe && currentUser == 'Anonymous') ? undefined : false}
         >
@@ -62,7 +62,7 @@ export const Lock = ({mqttSync, data, prefixVersion, currentUser}) => {
       { lock && !lockedByMe && lock.message &&
         <span className='ms-1'>
           <OverlayTrigger
-            placement="top"
+            placement='top'
             overlay={<Tooltip>{lock.message}</Tooltip>}
             show={lock.message.length > 25 ? undefined : false}
           >
@@ -70,25 +70,24 @@ export const Lock = ({mqttSync, data, prefixVersion, currentUser}) => {
           </OverlayTrigger>
         </span>
       }
-    </div>
-    <div>
       { (!lock || lockedByMe) &&
         <OverlayTrigger
-          placement="top"
+          placement='top'
           overlay={<Tooltip>To edit note, unlock, edit and then lock again</Tooltip>}
           show={lockedByMe ? undefined : false}
         >
-          <Form.Control
-            id="note-input"
-            type="input"
-            value={lockedByMe ? lock.message : mylockMessage}
-            placeholder="Optional lock note"
-            className="mt-2"
-            size="sm"
-            style={{maxWidth: '25ch'}}
-            onChange={(e) => setMylockMessage(e.target.value)}
-            disabled={lockedByMe}
-          />
+          <FloatingLabel label='Optional lock note'>
+            <Form.Control
+              type="text"
+              placeholder="Optional lock note"  // without this, label is always on top
+              value={lockedByMe ? lock.message : mylockMessage}
+              className='ms-2'
+              size='sm'
+              style={{maxWidth: '25ch'}}
+              onChange={(e) => setMylockMessage(e.target.value)}
+              disabled={lockedByMe}
+            />
+          </FloatingLabel>
         </OverlayTrigger>
       }
     </div>
