@@ -49,7 +49,7 @@ export const Lock = ({mqttSync, data, prefixVersion, currentUser}) => {
           onChange={toggleLock}
         />
       </span>
-      <span className='ms-1'>
+      <span className='ms-1 flex-shrink-0'>
         <span className={`${statusClass} fw-bold`}>{statusText}</span>
         <OverlayTrigger
           placement='top'
@@ -60,11 +60,10 @@ export const Lock = ({mqttSync, data, prefixVersion, currentUser}) => {
         </OverlayTrigger>
       </span>
       { lock && !lockedByMe && lock.message &&
-        <span className='ms-1'>
+        <span className='ms-1 flex-grow-1' style={{minWidth: 0, overflow: 'hidden'}} >
           <OverlayTrigger
             placement='top'
             overlay={<Tooltip>{lock.message}</Tooltip>}
-            show={lock.message.length > 25 ? undefined : false}
           >
             <span className='lock-note-text'>{lock.message || <i>(none)</i>}</span>
           </OverlayTrigger>
@@ -76,14 +75,13 @@ export const Lock = ({mqttSync, data, prefixVersion, currentUser}) => {
           overlay={<Tooltip>To edit note, unlock, edit and then lock again</Tooltip>}
           show={lockedByMe ? undefined : false}
         >
-          <FloatingLabel label='Optional lock note'>
+          <FloatingLabel label='Optional lock note' className='flex-grow-1'>
             <Form.Control
               type="text"
               placeholder="Optional lock note"  // without this, label is always on top
               value={lockedByMe ? lock.message : mylockMessage}
               className='ms-2'
               size='sm'
-              style={{maxWidth: '25ch'}}
               onChange={(e) => setMylockMessage(e.target.value)}
               disabled={lockedByMe}
             />

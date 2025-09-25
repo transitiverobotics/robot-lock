@@ -17,10 +17,11 @@
 /* Lock note text with ellipsis for overflow */
 .lock-note-text {
   display: inline-block;
-  max-width: 25ch;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: top;
   font-style: italic;
+  max-width: 100%;
+  width: 100%;
 }
