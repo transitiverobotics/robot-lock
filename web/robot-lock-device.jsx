@@ -25,12 +25,14 @@ const Device = ({jwt, id, host, ssl}) => {
 
   if (!ready || !data) return <StatusComponent />;
 
-  return <Lock
-    mqttSync={mqttSync}
-    data={data}
-    prefixVersion={prefixVersion}
-    currentUser={currentUser}
-  />;
+  return <div className='p-2'>
+    <Lock
+      mqttSync={mqttSync}
+      data={data}
+      prefixVersion={prefixVersion}
+      currentUser={currentUser}
+    />
+  </div>;
 };
 
 

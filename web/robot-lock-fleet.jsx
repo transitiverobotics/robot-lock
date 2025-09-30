@@ -4,7 +4,7 @@ import _ from 'lodash';
 import { createWebComponent, useTransitive, getLogger, pathToTopic, decodeJWT, mergeVersions}
   from '@transitive-sdk/utils-web';
 import { Lock } from './Lock';
-import { Stack } from 'react-bootstrap';
+import { Col, Container, Row, Stack } from 'react-bootstrap';
 
 const log = getLogger('webrtc-video');
 log.setLevel('debug');
@@ -59,17 +59,21 @@ const Fleet = ({jwt, id, host, ssl}) => {
 
   const currentUser = decodeJWT(jwt)?.userId || 'Anonymous';
 
-  return <Stack gap={3}>
-      {fleetWithLockCapability.map((robot) => 
-        <div key={robot.id}>
-          <span className='fw-bold'>{robot?.info?.os?.hostname || robot.id}</span>
+  return <Container fluid className='p-3'>
+    {fleetWithLockCapability.map((robot) => 
+      <Row key={robot.id} className='align-items-center mb-3'>
+        <Col className='fw-bold' sm='auto'>
+          {robot?.info?.os?.hostname || robot.id}
+        </Col>
+        <Col className=''>
           <Lock mqttSync={mqttSync} data={data}
             prefixVersion={`/${id}/${robot.id}/${scope}/${capabilityName}/${TR_PKG_VERSION_NS}`}
             currentUser={currentUser}
           />
-        </div>
-      )}
-  </Stack>
+        </Col>
+      </Row>
+    )}
+  </Container>;
 };
 
 const url = (document.currentScript?.src || import.meta?.url)?.replace(/(\.(?:esm\.)?js)(\?.*)?$/, '.css$2');
