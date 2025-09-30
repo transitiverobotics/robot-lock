@@ -62,7 +62,7 @@ const Fleet = ({jwt, id, host, ssl}) => {
   return <Container fluid className='p-3'>
     {fleetWithLockCapability.map((robot) => 
       <Row key={robot.id} className='align-items-center mb-3'>
-        <Col className='fw-bold' sm='auto'>
+        <Col className='fw-bold' sm='1'>
           {robot?.info?.os?.hostname || robot.id}
         </Col>
         <Col className=''>
