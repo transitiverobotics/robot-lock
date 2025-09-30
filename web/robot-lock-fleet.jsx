@@ -75,4 +75,5 @@ const Fleet = ({jwt, id, host, ssl}) => {
 const url = (document.currentScript?.src || import.meta?.url)?.replace(/(\.(?:esm\.)?js)(\?.*)?$/, '.css$2');
 createWebComponent(Fleet, `${capabilityName}-fleet`, TR_PKG_VERSION, { stylesheets: [
   url,
+  'https://cdn.jsdelivr.net/gh/transitiverobotics/transitive-utils@0.8.3/web/css/bootstrap_transitive-bs-root.min.css'
 ]});
