@@ -37,8 +37,10 @@ const Fleet = ({jwt, id, host, ssl}) => {
       const anyDevice =
         pathToTopic([id, '+', scope, capabilityName, TR_PKG_VERSION_NS]);
       mqttSync.subscribe(`${anyDevice}/device`);
-      mqttSync.subscribe(`/${id}/+/@transitive-robotics/_robot-agent/#`,
-      (err) => err && log.warn(err));
+      mqttSync.subscribe(`/${id}/+/@transitive-robotics/_robot-agent/+/status/runningPackages/#`,
+        (err) => err && log.warn(err));
+      mqttSync.subscribe(`/${id}/+/@transitive-robotics/_robot-agent/+/info`,
+        (err) => err && log.warn(err));
     }, [mqttSync]);
 
   if (!ready || !data) return <StatusComponent />;
@@ -62,7 +64,7 @@ const Fleet = ({jwt, id, host, ssl}) => {
   return <Container fluid className='p-3'>
     {fleetWithLockCapability.map((robot) => 
       <Row key={robot.id} className='align-items-center mb-3'>
-        <Col className='fw-bold' sm='1'>
+        <Col className='fw-bold' sm='auto'>
           {robot?.info?.os?.hostname || robot.id}
         </Col>
         <Col className=''>
