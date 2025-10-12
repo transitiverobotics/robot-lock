@@ -1,10 +1,10 @@
 {
-  "name": "@local/robot-lock",
+  "name": "@transitive-robotics/robot-lock",
   "version": "0.1.22",
-  "description": "",
-  "author": "",
-  "keywords": [],
-  "license": "UNLICENSED",
+  "description": "Let's you \"lock\" a robot, indicating to team members that you are using it.",
+  "author": "Javier Lurgo",
+  "keywords": ["lock"],
+  "license": "Apache-2.0",
   "main": "main.js",
   "scripts": {
     "test": "jest --watch *.test.js",
@@ -19,7 +19,7 @@
     "dev:install": "npm --prefix robot install"
   },
   "devDependencies": {
-    "@transitive-sdk/utils-caps": "^0.2.2",
+    "@transitive-sdk/utils-caps": "^0.2.10",
     "@transitive-sdk/utils-web": "^0.12.2",
     "lodash": "^4.17.21",
     "react": "^17.0.2",
@@ -28,7 +28,10 @@
     "react-web-component-style-loader": "^0.1.4-alpha"
   },
   "transitiverobotics": {
-    "title": "Robot Lock"
+    "title": "Robot Lock",
+    "videos": [
+      "https://www.youtube.com/embed/JEM1em9vlNU"
+    ]
   },
   "config": {
     "versionNamespace": "minor"
