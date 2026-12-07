@@ -4,6 +4,7 @@ A capability that lets you indicate to team members that you "locked" a robot. T
 - allows only the user who locked it to un-lock
 - locking user may optionally add a note to add context, this will appear next to the lock status to your team-members
 - reserve a robot for a future time from the fleet component; reservations are shared with the team, show in the user's local timezone, and can be edited or canceled by their owner
+- repeat reservations weekly without an end date; editing or canceling an occurrence applies to the whole series
 - automatically lock the robot for the reservation owner, using the reservation description as the lock note, for the reserved time
 - (optionally) show lock status and name on shell prompt (see below for setup).
 

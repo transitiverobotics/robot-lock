@@ -1,4 +1,6 @@
 const { Capability, getLogger } = require('@transitive-sdk/utils');
+const { getCurrentOrNextWeeklyOccurrence, isValidTimeZone } =
+  require('./weeklyRecurrence');
 const log = getLogger('main');
 log.setLevel('debug');
 
@@ -50,12 +52,37 @@ class CloudCapability extends Capability {
         }
 
         const now = Date.now();
-        if (now >= end) {
+        const isWeekly = reservation.recurrence?.frequency === 'weekly';
+        let occurrence = {start: new Date(start), end: new Date(end)};
+        if (isWeekly) {
+          if (!isValidTimeZone(reservation.recurrence.timeZone)) {
+            log.error(`Invalid timezone for reservation ${reservationId}`);
+            unlock();
+            return;
+          }
+          try {
+            occurrence = getCurrentOrNextWeeklyOccurrence(
+              reservation, new Date(now)
+            );
+          } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+            log.error(`Invalid timezone for reservation ${reservationId}`);
+            unlock();
+            return;
+          }
+          if (!occurrence) {
+            unlock();
+            return;
+          }
+        } else if (now >= end) {
           unlock();
           return;
         }
 
-        if (now >= start) {
+        const occurrenceStart = occurrence.start.getTime();
+        const occurrenceEnd = occurrence.end.getTime();
+        const occurrenceIsActive = now >= occurrenceStart && now < occurrenceEnd;
+        if (occurrenceIsActive) {
           const message = typeof reservation.message === 'string' ?
             reservation.message : '';
           const lock = this.data.getByTopic(lockTopic);
@@ -77,9 +104,11 @@ class CloudCapability extends Capability {
               `Reservation ${reservationId} for ${deviceId} started while the robot was already locked by ${lock.by}`
             );
           }
+        } else {
+          unlock();
         }
 
-        const nextTransition = now < start ? start : end;
+        const nextTransition = occurrenceIsActive ? occurrenceEnd : occurrenceStart;
         const delay = Math.min(nextTransition - now, MAX_TIMEOUT);
         const timer = setTimeout(() => {
           timers.delete(key);
