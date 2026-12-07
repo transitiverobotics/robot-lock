@@ -19,6 +19,10 @@
     "dev:install": "npm --prefix robot install"
   },
   "devDependencies": {
+    "@fullcalendar/daygrid": "^6.1.19",
+    "@fullcalendar/interaction": "^6.1.19",
+    "@fullcalendar/react": "^6.1.19",
+    "@fullcalendar/timegrid": "^6.1.19",
     "@transitive-sdk/utils-caps": "^0.2.10",
     "@transitive-sdk/utils-web": "^0.12.2",
     "lodash": "^4.17.21",

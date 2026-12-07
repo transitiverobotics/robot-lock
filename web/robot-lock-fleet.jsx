@@ -4,6 +4,7 @@ import _ from 'lodash';
 import { createWebComponent, useTransitive, getLogger, pathToTopic, decodeJWT, mergeVersions}
   from '@transitive-sdk/utils-web';
 import { Lock } from './Lock';
+import { Reservations } from './Reservations';
 import { Col, Container, Row, Stack } from 'react-bootstrap';
 
 const log = getLogger('webrtc-video');
@@ -59,7 +60,7 @@ const Fleet = ({jwt, id, host, ssl}) => {
       .sort((a, b) => a.info.os?.hostname?.localeCompare(b.info.os?.hostname))
       .sort(compareHeartbeat);
 
-  const currentUser = decodeJWT(jwt)?.userId || 'Anonymous';
+  const currentUser = decodeJWT(jwt)?.userId || 'portal user';
 
   return <Container fluid className='p-3'>
     {fleetWithLockCapability.map((robot) => 
@@ -69,6 +70,12 @@ const Fleet = ({jwt, id, host, ssl}) => {
         </Col>
         <Col className=''>
           <Lock mqttSync={mqttSync} data={data}
+            prefixVersion={`/${id}/${robot.id}/${scope}/${capabilityName}/${TR_PKG_VERSION_NS}`}
+            currentUser={currentUser}
+          />
+        </Col>
+        <Col xs='12'>
+          <Reservations mqttSync={mqttSync} data={data}
             prefixVersion={`/${id}/${robot.id}/${scope}/${capabilityName}/${TR_PKG_VERSION_NS}`}
             currentUser={currentUser}
           />

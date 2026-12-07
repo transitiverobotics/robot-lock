@@ -21,7 +21,7 @@ const Device = ({jwt, id, host, ssl}) => {
       versionNS: TR_PKG_VERSION_NS
     });
 
-  const currentUser = decodeJWT(jwt)?.userId || 'Anonymous';
+  const currentUser = decodeJWT(jwt)?.userId || 'portal user';
 
   if (!ready || !data) return <StatusComponent />;
 

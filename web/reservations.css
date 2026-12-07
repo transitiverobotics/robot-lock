@@ -1,0 +1,54 @@
+.reservation-calendar .fc .fc-toolbar {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.reservation-calendar .fc .fc-toolbar-title {
+  font-size: 1.1rem;
+}
+
+.reservation-calendar .fc .fc-event {
+  cursor: pointer;
+}
+
+.reservation-calendar .fc .fc-event.reservation-event-mine {
+  background-color: #0d6efd;
+  border-color: #0d6efd;
+}
+
+.reservation-calendar .fc .fc-event.reservation-event-team {
+  background-color: #198754;
+  border-color: #198754;
+}
+
+.reservation-calendar .fc .fc-bg-event.reservation-event-draft {
+  background-color: #0d6efd;
+  opacity: 0.35;
+}
+
+.reservation-calendar .fc .fc-daygrid-day:hover {
+  background-color: rgba(13, 110, 253, 0.05);
+}
+
+.reservation-calendar-body {
+  position: relative;
+}
+
+.reservation-popup-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background-color: rgba(0, 0, 0, 0.15);
+}
+
+.reservation-popup {
+  width: 100%;
+  max-width: 32rem;
+  max-height: 100%;
+  overflow-y: auto;
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.2);
+}
