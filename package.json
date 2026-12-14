@@ -3,7 +3,9 @@
   "version": "0.1.22",
   "description": "Let's you \"lock\" a robot, indicating to team members that you are using it.",
   "author": "Javier Lurgo",
-  "keywords": ["lock"],
+  "keywords": [
+    "lock"
+  ],
   "license": "Apache-2.0",
   "main": "main.js",
   "scripts": {
@@ -18,17 +20,16 @@
     "dev:start": "transitiveDev tmux",
     "dev:install": "npm --prefix robot install"
   },
+  "dependencies": {
+    "@transitive-sdk/utils-caps": "^0.5.2"
+  },
   "devDependencies": {
-    "@fullcalendar/daygrid": "^6.1.19",
-    "@fullcalendar/interaction": "^6.1.19",
-    "@fullcalendar/react": "^6.1.19",
-    "@fullcalendar/timegrid": "^6.1.19",
-    "@transitive-sdk/utils-caps": "^0.2.10",
-    "@transitive-sdk/utils-web": "^0.12.2",
+    "@fullcalendar/react": "^7.1.5",
+    "@transitive-sdk/utils-web": "^0.19.1",
     "lodash": "^4.17.21",
-    "react": "^17.0.2",
+    "react": "^18.3.1",
     "react-bootstrap": "^2.10.10",
-    "react-dom": "^17.0.2",
+    "react-dom": "^18.3.1",
     "react-web-component-style-loader": "^0.1.4-alpha"
   },
   "transitiverobotics": {

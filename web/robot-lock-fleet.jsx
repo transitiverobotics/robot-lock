@@ -63,7 +63,7 @@ const Fleet = ({jwt, id, host, ssl}) => {
   const currentUser = decodeJWT(jwt)?.userId || 'portal user';
 
   return <Container fluid className='p-3'>
-    {fleetWithLockCapability.map((robot) => 
+    {fleetWithLockCapability.map((robot) =>
       <Row key={robot.id} className='align-items-center mb-3'>
         <Col className='fw-bold' sm='auto'>
           {robot?.info?.os?.hostname || robot.id}
@@ -86,7 +86,5 @@ const Fleet = ({jwt, id, host, ssl}) => {
 };
 
 const url = (document.currentScript?.src || import.meta?.url)?.replace(/(\.(?:esm\.)?js)(\?.*)?$/, '.css$2');
-createWebComponent(Fleet, `${capabilityName}-fleet`, TR_PKG_VERSION, { stylesheets: [
-  url,
-  'https://cdn.jsdelivr.net/gh/transitiverobotics/transitive-utils@0.8.3/web/css/bootstrap_transitive-bs-root.min.css'
-]});
+createWebComponent(Fleet, `${capabilityName}-fleet`, TR_PKG_VERSION,
+  { stylesheets: [ url ]});
