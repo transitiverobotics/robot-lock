@@ -7,6 +7,7 @@ import { createWebComponent, useTransitive, getLogger, decodeJWT }
 
 import './styles.css';
 import { Lock } from './Lock';
+import { Reservations } from './Reservations';
 
 const log = getLogger('robot-lock');
 log.setLevel('debug');
@@ -27,6 +28,12 @@ const Device = ({jwt, id, host, ssl}) => {
 
   return <div className='p-2'>
     <Lock
+      mqttSync={mqttSync}
+      data={data}
+      prefixVersion={prefixVersion}
+      currentUser={currentUser}
+    />
+    <Reservations
       mqttSync={mqttSync}
       data={data}
       prefixVersion={prefixVersion}
