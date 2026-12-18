@@ -1,0 +1,130 @@
+/* Fleet reservations single-day timeline: one row per robot. */
+.fleet-day-view {
+  --fleet-hour-line: rgba(0, 0, 0, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  .fleet-day-view {
+    --fleet-hour-line: rgba(255, 255, 255, 0.12);
+  }
+}
+
+/* Layout styles are declared here (not relying on Bootstrap utilities) so the
+ * day view renders correctly even when Bootstrap CSS is not loaded. */
+.fleet-day-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.fleet-day-nav .fleet-day-title {
+  min-width: 14rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+.fleet-day-header {
+  display: flex;
+  border-bottom: 1px solid var(--fleet-hour-line);
+}
+
+.fleet-day-empty {
+  padding: 0.5rem;
+  color: rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  .fleet-day-empty {
+    color: rgba(255, 255, 255, 0.5);
+  }
+}
+
+.fleet-day-name {
+  width: 10rem;
+  flex-shrink: 0;
+  padding: 0.25rem 0.5rem 0.25rem 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fleet-day-header .fleet-day-name {
+  padding-bottom: 0;
+}
+
+.fleet-day-track {
+  position: relative;
+  flex-grow: 1;
+  /* One subtle vertical grid line per hour. */
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc(100% / 24 - 1px),
+    var(--fleet-hour-line) calc(100% / 24 - 1px),
+    var(--fleet-hour-line) calc(100% / 24)
+  );
+}
+
+.fleet-day-track-header {
+  height: 1.5rem;
+  background-image: none;
+}
+
+.fleet-day-hour-label {
+  position: absolute;
+  top: 0;
+  font-size: 0.75rem;
+  color: var(--bs-secondary-color, rgba(0, 0, 0, 0.5));
+  white-space: nowrap;
+  user-select: none;
+}
+
+.fleet-day-row {
+  display: flex;
+  border-bottom: 1px solid var(--fleet-hour-line);
+}
+
+.fleet-day-row .fleet-day-name {
+  align-self: center;
+}
+
+.fleet-day-block {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 0 0.4rem;
+  border-radius: 0.3rem;
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  overflow: hidden;
+  cursor: default;
+}
+
+.fleet-day-block-mine {
+  background-color: #0d6efd;
+}
+
+.fleet-day-block-team {
+  background-color: #198754;
+}
+
+.fleet-day-block-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fleet-day-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background-color: #dc3545;
+  z-index: 1;
+  pointer-events: none;
+}
