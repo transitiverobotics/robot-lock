@@ -1,8 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import _ from 'lodash';
+import { Alert } from 'react-bootstrap';
 
-import { getWeeklyOccurrencesInRange } from '../../cloud/weeklyRecurrence';
+import { formatDateTimeInZone, getWeeklyOccurrencesInRange }
+  from '../../cloud/weeklyRecurrence';
+
+import { ReservationDialog } from './ReservationDialog';
 
 import './fleet-day-view.css';
 
@@ -10,6 +14,8 @@ const LANE_HEIGHT = 34;
 const BLOCK_HEIGHT = 26;
 const TRACK_PADDING = 4;
 const LABEL_EVERY_HOURS = 3;
+const SLOT_MS = 30 * 60 * 1000;
+const DEFAULT_DURATION_MS = 60 * 60 * 1000;
 
 /** Returns the local midnight that starts the day containing `date`. */
 const startOfDay = (date) =>
@@ -79,10 +85,15 @@ const packLanes = (occurrences) => {
   });
 };
 
-/** A read-only single-day timeline of reservations, one row per robot. */
-export const FleetDayView = ({robots, reservationsByRobot, currentUser}) => {
+/** A single-day timeline of reservations, one row per robot. */
+export const FleetDayView = ({
+  robots, reservationsByRobot, currentUser, onCreateReservation,
+}) => {
   const [selectedDate, setSelectedDate] = useState(() => startOfDay(new Date()));
   const [now, setNow] = useState(() => new Date());
+  const [dialog, setDialog] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+  const containerRef = useRef(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60 * 1000);
@@ -111,6 +122,53 @@ export const FleetDayView = ({robots, reservationsByRobot, currentUser}) => {
     hourTicks.push({hour, leftPct: hour / 24 * 100});
   }
 
+  /** Opens the shared create dialog for a free time slot on a robot's row. */
+  const handleTrackClick = (robot, event) => {
+    // Clicks on an existing reservation block are read-only.
+    if (event.target.closest('.fleet-day-block')) return;
+    if (currentUser === 'Anonymous') {
+      setFeedback({variant: 'info', message: 'Sign in with a user ID to make a reservation.'});
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const fraction = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const clickedMs = dayStart.getTime() + fraction * dayLength;
+    // Snap the start to a 30-minute boundary and default to a one-hour booking.
+    let startMs = Math.floor(clickedMs / SLOT_MS) * SLOT_MS;
+    let endMs = startMs + DEFAULT_DURATION_MS;
+    if (endMs > dayEnd.getTime()) {
+      endMs = dayEnd.getTime();
+      startMs = Math.max(dayStart.getTime(), endMs - DEFAULT_DURATION_MS);
+    }
+    if (startMs < dayStart.getTime()) startMs = dayStart.getTime();
+
+    const containerRect = containerRef.current?.getBoundingClientRect();
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    setDialog({
+      robotId: robot.id,
+      values: {
+        start: formatDateTimeInZone(new Date(startMs), zone),
+        end: formatDateTimeInZone(new Date(endMs), zone),
+        repeatWeekly: false,
+        message: '',
+        timeZone: zone,
+      },
+      anchor: containerRect ? {
+        x: event.clientX - containerRect.left,
+        y: event.clientY - containerRect.top,
+      } : null,
+    });
+    setFeedback(null);
+  };
+
+  /** Publishes a new reservation for the robot whose slot was clicked. */
+  const handleCreateReservation = (robotId, reservation) => {
+    onCreateReservation?.(robotId, reservation);
+    setDialog(null);
+    setFeedback({variant: 'success', message: 'Reservation added.'});
+  };
+
   const robotRows = robots.map((robot) => {
     const reservations = reservationsByRobot[robot.id] || {};
     const lanes = packLanes(getDayOccurrences(reservations, dayStart, dayEnd));
@@ -118,7 +176,12 @@ export const FleetDayView = ({robots, reservationsByRobot, currentUser}) => {
     return {...robot, lanes, laneCount};
   });
 
-  return <div className='fleet-day-view'>
+  return <div className='fleet-day-view' ref={containerRef}>
+    {feedback &&
+      <Alert variant={feedback.variant} className='py-2'>
+        {feedback.message}
+      </Alert>
+    }
     <div className='fleet-day-nav d-flex align-items-center gap-2 mb-2'>
       <button
         type='button'
@@ -179,6 +242,7 @@ export const FleetDayView = ({robots, reservationsByRobot, currentUser}) => {
         <div
           className='fleet-day-track'
           style={{minHeight: `${Math.max(robot.laneCount, 1) * LANE_HEIGHT + TRACK_PADDING * 2}px`}}
+          onClick={(event) => handleTrackClick(robot, event)}
         >
           {showNowIndicator &&
             <div
@@ -213,5 +277,16 @@ export const FleetDayView = ({robots, reservationsByRobot, currentUser}) => {
         </div>
       </div>
     )}
+    {dialog &&
+      <ReservationDialog
+        mode='create'
+        initialValues={dialog.values}
+        existingReservations={Object.entries(reservationsByRobot[dialog.robotId] || {})}
+        onSubmit={(reservation) => handleCreateReservation(dialog.robotId, reservation)}
+        onClose={() => setDialog(null)}
+        anchor={dialog.anchor}
+        bodyRef={containerRef}
+      />
+    }
   </div>;
 };

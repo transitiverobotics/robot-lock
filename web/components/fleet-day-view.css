@@ -1,5 +1,7 @@
 /* Fleet reservations single-day timeline: one row per robot. */
 .fleet-day-view {
+  /* Positioning context for the create-reservation dialog backdrop. */
+  position: relative;
   --fleet-hour-line: rgba(0, 0, 0, 0.08);
 }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import _ from 'lodash';
 import FullCalendar from '@fullcalendar/react';
@@ -7,7 +7,7 @@ import themePlugin from '@fullcalendar/react/themes/forma';
 import dayGridPlugin from '@fullcalendar/react/daygrid';
 import interactionPlugin from '@fullcalendar/react/interaction';
 import timeGridPlugin from '@fullcalendar/react/timegrid';
-import { Alert, Button, Card, Form } from 'react-bootstrap';
+import { Alert, Button, Card } from 'react-bootstrap';
 
 import { topicToPath } from '@transitive-sdk/utils-web';
 
@@ -18,6 +18,9 @@ import {
   isValidTimeZone,
   localDateTimeToDate,
 } from '../../cloud/weeklyRecurrence';
+
+import { ReservationDialog } from './ReservationDialog';
+import { hasReservationConflict, hasWeeklySelfOverlap } from './reservationUtils';
 
 import './reservations.css';
 
@@ -32,80 +35,19 @@ const formatTime = (time) => new Date(time).toLocaleString(undefined, {
   timeStyle: 'short',
 });
 
-/** Checks a reservation against other sorted one-off and weekly reservations. */
-const hasReservationConflict = (candidate, reservations, excludedId) => {
-  const startTime = Date.parse(candidate.start);
-  const endTime = Date.parse(candidate.end);
-  const repeatsWeekly = candidate.recurrence?.frequency === 'weekly';
-  const rangeStart = repeatsWeekly ?
-    new Date(Math.max(startTime, Date.now())) : new Date(startTime);
-  const rangeEnd = repeatsWeekly ?
-    new Date(rangeStart.getTime() + 2 * 366 * DAY_MS) : new Date(endTime);
-  const candidateOccurrences = repeatsWeekly ?
-    getWeeklyOccurrencesInRange(candidate, rangeStart, rangeEnd) :
-    [{start: new Date(startTime), end: new Date(endTime)}];
-
-  return reservations.some(([id, reservation]) => {
-    if (id === excludedId) return false;
-    let existingOccurrences;
-    if (reservation.recurrence?.frequency === 'weekly') {
-      existingOccurrences = getWeeklyOccurrencesInRange(
-        reservation, rangeStart, rangeEnd
-      );
-    } else {
-      const existingStart = new Date(reservation.start);
-      const existingEnd = new Date(reservation.end);
-      const intersectsRange = existingStart < rangeEnd &&
-        existingEnd > rangeStart;
-      existingOccurrences = intersectsRange ?
-        [{start: existingStart, end: existingEnd}] :
-        (repeatsWeekly ?
-          getWeeklyOccurrencesInRange(candidate, existingStart, existingEnd) : []);
-    }
-
-    return candidateOccurrences.some((candidateOccurrence) =>
-      existingOccurrences.some((existingOccurrence) =>
-        candidateOccurrence.start < existingOccurrence.end &&
-        candidateOccurrence.end > existingOccurrence.start
-      )
-    );
-  });
-};
-
-/** Rejects weekly series whose own occurrences would overlap. */
-const hasWeeklySelfOverlap = (reservation) => {
-  if (reservation.recurrence?.frequency !== 'weekly') return false;
-  const startTime = Date.parse(reservation.start);
-  const occurrences = getWeeklyOccurrencesInRange(
-    reservation, new Date(startTime), new Date(startTime + 3 * WEEK_MS)
-  );
-  return occurrences.some((occurrence, index) =>
-    index > 0 && occurrences[index - 1].end > occurrence.start
-  );
-};
-
 /** Renders and manages one robot's shared reservation calendar. */
 export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
   const [feedback, setFeedback] = useState(null);
   const [popupMode, setPopupMode] = useState(null);
   const [popupAnchor, setPopupAnchor] = useState(null);
-  const [popupPosition, setPopupPosition] = useState(null);
+  const [dialogValues, setDialogValues] = useState(null);
   const [selectedReservationId, setSelectedReservationId] = useState(null);
   const [selectedOccurrence, setSelectedOccurrence] = useState(null);
   const [editingReservationId, setEditingReservationId] = useState(null);
   const [calendarRange, setCalendarRange] = useState(null);
   const [draftRange, setDraftRange] = useState(null);
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
-  const [repeatWeekly, setRepeatWeekly] = useState(false);
-  const [timeZone, setTimeZone] = useState(
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  );
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
   const calendarRef = useRef(null);
   const calendarBodyRef = useRef(null);
-  const popupRef = useRef(null);
 
   const reservationsTopic = `${prefixVersion}/reservations`;
 
@@ -149,64 +91,24 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
   const selectedReservation = sorted
     .find(([id]) => id === selectedReservationId)?.[1];
 
-  /** Validates and publishes the reservation being edited. */
-  const createReservation = (event) => {
-    event.preventDefault();
-    setError('');
-
-    const startTime = localDateTimeToDate(start, timeZone).getTime();
-    const endTime = localDateTimeToDate(end, timeZone).getTime();
-    const existingReservation = sorted
-      .find(([id]) => id === editingReservationId)?.[1];
-    const canKeepPastStart = existingReservation &&
-      Date.parse(existingReservation.start) <= Date.now();
-    const editingWeeklySeries = repeatWeekly &&
-      existingReservation?.recurrence?.frequency === 'weekly';
-    if (!Number.isFinite(startTime) || !Number.isFinite(endTime) ||
-      (!canKeepPastStart && startTime <= Date.now()) ||
-      (!editingWeeklySeries && endTime <= Date.now()) || endTime <= startTime) {
-      setError('Choose a valid time range that has not ended.');
-      return;
-    }
-    if (formatDateTimeInZone(new Date(startTime), timeZone) !== start ||
-      formatDateTimeInZone(new Date(endTime), timeZone) !== end) {
-      setError('Choose times that exist in the selected timezone.');
-      return;
-    }
-
-    const candidate = {
-      start: new Date(startTime).toISOString(),
-      end: new Date(endTime).toISOString(),
-      recurrence: repeatWeekly ? {frequency: 'weekly', timeZone} : null,
-    };
-    if (hasWeeklySelfOverlap(candidate)) {
-      setError('A weekly reservation must be shorter than one week.');
-      return;
-    }
-    if (hasReservationConflict(candidate, sorted, editingReservationId)) {
-      setError('That time overlaps with an existing reservation.');
-      return;
-    }
-
+  /** Publishes a validated reservation handed over by the shared dialog. */
+  const handleCreateReservation = (reservation) => {
+    const isEditing = !!editingReservationId;
     const id = editingReservationId ||
       `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     const topic = `${reservationsTopic}/${id}`;
     mqttSync.publish(topic, {atomic: true});
     mqttSync.data.update(topic, {
       by: currentUser,
-      start: new Date(startTime).toISOString(),
-      end: new Date(endTime).toISOString(),
-      message: message.trim(),
-      recurrence: repeatWeekly ? {frequency: 'weekly', timeZone} : null,
+      start: reservation.start,
+      end: reservation.end,
+      message: reservation.message,
+      recurrence: reservation.recurrence,
     });
-    setPopupMode(null);
-    setPopupAnchor(null);
-    setPopupPosition(null);
-    setEditingReservationId(null);
-    setDraftRange(null);
+    closePopup();
     setFeedback({
       variant: 'success',
-      message: editingReservationId ? 'Reservation updated.' : 'Reservation added.',
+      message: isEditing ? 'Reservation updated.' : 'Reservation added.',
     });
   };
 
@@ -227,7 +129,7 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
   const closePopup = () => {
     setPopupMode(null);
     setPopupAnchor(null);
-    setPopupPosition(null);
+    setDialogValues(null);
     setSelectedReservationId(null);
     setSelectedOccurrence(null);
     setEditingReservationId(null);
@@ -258,12 +160,13 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
       return;
     }
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    setTimeZone(zone);
-    setStart(formatDateTimeInZone(startTime, zone));
-    setEnd(formatDateTimeInZone(endTime, zone));
-    setMessage('');
-    setError('');
-    setRepeatWeekly(false);
+    setDialogValues({
+      start: formatDateTimeInZone(startTime, zone),
+      end: formatDateTimeInZone(endTime, zone),
+      repeatWeekly: false,
+      message: '',
+      timeZone: zone,
+    });
     setSelectedReservationId(null);
     setSelectedOccurrence(null);
     setEditingReservationId(null);
@@ -276,13 +179,13 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
       x: bodyRect.width / 2,
       y: bodyRect.height / 2,
     } : null);
-    setPopupPosition(null);
     setDraftRange(buildDraftRange(startTime, endTime, 'create'));
     setFeedback(null);
   };
 
   /** Keeps the calendar preview aligned with edited start and end times. */
-  const updateDraftRange = (startValue, endValue, mode = 'create', zone = timeZone) => {
+  const updateDraftRange = (startValue, endValue, mode = 'create',
+    zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC') => {
     const startTime = localDateTimeToDate(startValue, zone);
     const endTime = localDateTimeToDate(endValue, zone);
     if (!Number.isFinite(startTime.getTime()) || !Number.isFinite(endTime.getTime()) ||
@@ -300,20 +203,18 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
       Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const occurrenceStart = selectedOccurrence?.start || selectedReservation.start;
     const occurrenceEnd = selectedOccurrence?.end || selectedReservation.end;
-    setTimeZone(zone);
-    setStart(formatDateTimeInZone(new Date(occurrenceStart), zone));
-    setEnd(formatDateTimeInZone(new Date(occurrenceEnd), zone));
-    setMessage(selectedReservation.message || '');
-    setRepeatWeekly(selectedReservation.recurrence?.frequency === 'weekly');
-    setError('');
+    const startValue = formatDateTimeInZone(new Date(occurrenceStart), zone);
+    const endValue = formatDateTimeInZone(new Date(occurrenceEnd), zone);
+    setDialogValues({
+      start: startValue,
+      end: endValue,
+      repeatWeekly: selectedReservation.recurrence?.frequency === 'weekly',
+      message: selectedReservation.message || '',
+      timeZone: zone,
+    });
     setEditingReservationId(selectedReservationId);
     setPopupMode('edit');
-    updateDraftRange(
-      formatDateTimeInZone(new Date(occurrenceStart), zone),
-      formatDateTimeInZone(new Date(occurrenceEnd), zone),
-      'edit',
-      zone
-    );
+    updateDraftRange(startValue, endValue, 'edit', zone);
   };
 
   /** Opens the clicked Month-view day, or a one-hour reservation popup for a clicked slot. */
@@ -337,14 +238,12 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
   const handleEventClick = ({event}) => {
     if (event.id === 'reservation-draft') return;
     setPopupAnchor(null);
-    setPopupPosition(null);
     setSelectedReservationId(event.extendedProps.reservationId);
     setSelectedOccurrence({
       start: event.extendedProps.start,
       end: event.extendedProps.end,
     });
     setEditingReservationId(null);
-    setError('');
     setPopupMode('view');
     setDraftRange(null);
     setFeedback(null);
@@ -393,31 +292,6 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
   const handleDatesSet = ({start: rangeStart, end: rangeEnd}) => {
     setCalendarRange({start: rangeStart, end: rangeEnd});
   };
-
-  /** Positions the creation popup beside its selected calendar time slot. */
-  useLayoutEffect(() => {
-    if (popupMode !== 'create' || !popupAnchor) return;
-    const body = calendarBodyRef.current;
-    const popup = popupRef.current;
-    if (!body || !popup) return;
-
-    const {width: bodyWidth, height: bodyHeight} = body.getBoundingClientRect();
-    const popupWidth = popup.offsetWidth;
-    const popupHeight = popup.offsetHeight;
-    const padding = 12;
-    const gap = 12;
-    let left = popupAnchor.x + gap;
-    let top = popupAnchor.y + gap;
-    if (left + popupWidth > bodyWidth - padding) {
-      left = popupAnchor.x - popupWidth - gap;
-    }
-    if (top + popupHeight > bodyHeight - padding) {
-      top = popupAnchor.y - popupHeight - gap;
-    }
-    left = Math.max(padding, Math.min(left, bodyWidth - popupWidth - padding));
-    top = Math.max(padding, Math.min(top, bodyHeight - popupHeight - padding));
-    setPopupPosition({left, top});
-  }, [popupAnchor, popupMode, start, end, error]);
 
   return <div className='my-2 reservation-calendar'>
     <div ref={calendarBodyRef} className='reservation-calendar-body'>
@@ -476,86 +350,34 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
         // height='70vh'
         nowIndicator={true}
       />
-      {popupMode &&
+      {(popupMode === 'create' || popupMode === 'edit') && dialogValues &&
+        <ReservationDialog
+          mode={popupMode}
+          initialValues={dialogValues}
+          existingReservations={sorted}
+          editingReservationId={editingReservationId}
+          onSubmit={handleCreateReservation}
+          onClose={closePopup}
+          onValuesChange={({start: startValue, end: endValue, timeZone: zone}) =>
+            updateDraftRange(startValue, endValue, popupMode, zone)}
+          anchor={popupAnchor}
+          bodyRef={calendarBodyRef}
+        />
+      }
+      {popupMode === 'view' &&
         <div
-          className={`reservation-popup-backdrop${popupMode === 'create' ? ' reservation-popup-backdrop-anchored' : ''}`}
+          className='reservation-popup-backdrop'
           onClick={closePopup}
         >
           <Card
-            ref={popupRef}
             className='reservation-popup'
-            style={popupMode === 'create' && popupPosition ? {
-              left: popupPosition.left,
-              top: popupPosition.top,
-            } : undefined}
             role='dialog'
             aria-modal='true'
             onClick={(event) => event.stopPropagation()}
           >
             <Card.Body>
-              {popupMode === 'create' || popupMode === 'edit' ?
+              {selectedReservation ?
                 <>
-                  <Card.Title as='h6'>
-                    {popupMode === 'edit' ? 'Edit reservation' : 'New reservation'}
-                  </Card.Title>
-                  <Form onSubmit={createReservation}>
-                    <Form.Group className='mb-2'>
-                      <Form.Label>Start ({timeZone})</Form.Label>
-                      <Form.Control
-                        type='datetime-local'
-                        value={start}
-                        onChange={(event) => {
-                          setStart(event.target.value);
-                          updateDraftRange(event.target.value, end, popupMode);
-                        }}
-                        required
-                      />
-                    </Form.Group>
-                    <Form.Group className='mb-2'>
-                      <Form.Label>End ({timeZone})</Form.Label>
-                      <Form.Control
-                        type='datetime-local'
-                        value={end}
-                        onChange={(event) => {
-                          setEnd(event.target.value);
-                          updateDraftRange(start, event.target.value, popupMode);
-                        }}
-                        required
-                      />
-                    </Form.Group>
-                    <Form.Check
-                      className='mb-2'
-                      type='checkbox'
-                      label='Repeat weekly (no end date)'
-                      checked={repeatWeekly}
-                      onChange={(event) => setRepeatWeekly(event.target.checked)}
-                    />
-                    <Form.Group className='mb-2'>
-                      <Form.Label>Description (optional)</Form.Label>
-                      <Form.Control
-                        type='text'
-                        value={message}
-                        onChange={(event) => setMessage(event.target.value)}
-                        placeholder='What will you use the robot for?'
-                      />
-                    </Form.Group>
-                    {error && <Alert variant='danger'>{error}</Alert>}
-                    <div className='d-flex justify-content-end gap-2'>
-                      <Button
-                        type='button'
-                        variant='secondary'
-                        onClick={closePopup}
-                      >
-                        Cancel
-                      </Button>
-                      <Button type='submit'>
-                        {popupMode === 'edit' ? 'Save changes' : 'Reserve robot'}
-                      </Button>
-                    </div>
-                  </Form>
-                </> :
-                selectedReservation ?
-                  <>
                     <Card.Title as='h6'>Reservation details</Card.Title>
                     <p>
                       {formatTime(selectedOccurrence?.start || selectedReservation.start)} – {formatTime(selectedOccurrence?.end || selectedReservation.end)}

@@ -120,11 +120,28 @@ const FleetReservations = ({jwt, id, host, ssl}) => {
 
   const currentUser = decodeJWT(jwt)?.userId || 'portal user';
 
+  /** Publishes a reservation created from the fleet day view to that robot's topic. */
+  const handleCreateReservation = (robotId, reservation) => {
+    const reservationId =
+      `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    const topic =
+      `/${id}/${robotId}/${scope}/${capabilityName}/${TR_PKG_VERSION_NS}/reservations/${reservationId}`;
+    mqttSync.publish(topic, {atomic: true});
+    mqttSync.data.update(topic, {
+      by: currentUser,
+      start: reservation.start,
+      end: reservation.end,
+      message: reservation.message,
+      recurrence: reservation.recurrence,
+    });
+  };
+
   return <Container fluid className='p-3'>
     <FleetDayView
       robots={robotsForView}
       reservationsByRobot={reservationsByRobot}
       currentUser={currentUser}
+      onCreateReservation={handleCreateReservation}
     />
   </Container>;
 };

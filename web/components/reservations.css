@@ -36,34 +36,5 @@
   position: relative;
 }
 
-.reservation-popup-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  background-color: rgba(0, 0, 0, 0.15);
-}
-
-.reservation-popup-backdrop-anchored {
-  display: block;
-  padding: 0;
-  background-color: transparent;
-}
-
-.reservation-popup-backdrop-anchored .reservation-popup {
-  position: absolute;
-  width: min(32rem, calc(100% - 24px));
-  max-height: calc(100% - 24px);
-  margin: 0;
-}
-
-.reservation-popup {
-  width: 100%;
-  max-width: 32rem;
-  max-height: 100%;
-  overflow-y: auto;
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.2);
-}
+/* Popup/backdrop styles live in reservation-dialog.css (shared with the fleet
+ * day view), which ReservationDialog.jsx imports. */
