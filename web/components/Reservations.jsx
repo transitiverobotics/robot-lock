@@ -7,7 +7,7 @@ import themePlugin from '@fullcalendar/react/themes/forma';
 import dayGridPlugin from '@fullcalendar/react/daygrid';
 import interactionPlugin from '@fullcalendar/react/interaction';
 import timeGridPlugin from '@fullcalendar/react/timegrid';
-import { Alert, Button, Card, Collapse, Form } from 'react-bootstrap';
+import { Alert, Button, Card, Form } from 'react-bootstrap';
 
 import { topicToPath } from '@transitive-sdk/utils-web';
 
@@ -17,7 +17,7 @@ import {
   getWeeklyOccurrencesInRange,
   isValidTimeZone,
   localDateTimeToDate,
-} from '../cloud/weeklyRecurrence';
+} from '../../cloud/weeklyRecurrence';
 
 import './reservations.css';
 
@@ -111,7 +111,6 @@ const hasWeeklySelfOverlap = (reservation) => {
 
 /** Renders and manages one robot's shared reservation calendar. */
 export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
-  const [expanded, setExpanded] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [popupMode, setPopupMode] = useState(null);
   const [popupAnchor, setPopupAnchor] = useState(null);
@@ -270,6 +269,23 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
     setDraftRange(null);
   };
 
+  /** Builds the calendar preview shown while a reservation popup is open. */
+  const buildDraftRange = (startTime, endTime, mode) => ({
+    id: 'reservation-draft',
+    start: startTime.toISOString(),
+    end: endTime.toISOString(),
+    className: mode === 'create' ?
+      'reservation-event-draft reservation-event-draft-block' :
+      'reservation-event-draft',
+    color: '#0d6efd',
+    ...(mode === 'create' ? {
+      title: 'New reservation',
+      textColor: '#ffffff',
+    } : {
+      display: 'background',
+    }),
+  });
+
   /** Opens a prefilled reservation popup for a selected time range. */
   const openCreatePopup = (startTime, endTime, jsEvent) => {
     if (currentUser === 'Anonymous') {
@@ -296,19 +312,12 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
       y: bodyRect.height / 2,
     } : null);
     setPopupPosition(null);
-    setDraftRange({
-      id: 'reservation-draft',
-      start: startTime.toISOString(),
-      end: endTime.toISOString(),
-      display: 'background',
-      className: 'reservation-event-draft',
-      color: '#0d6efd',
-    });
+    setDraftRange(buildDraftRange(startTime, endTime, 'create'));
     setFeedback(null);
   };
 
   /** Keeps the calendar preview aligned with edited start and end times. */
-  const updateDraftRange = (startValue, endValue, zone = timeZone) => {
+  const updateDraftRange = (startValue, endValue, mode = 'create', zone = timeZone) => {
     const startTime = localDateTimeToDate(startValue, zone);
     const endTime = localDateTimeToDate(endValue, zone);
     if (!Number.isFinite(startTime.getTime()) || !Number.isFinite(endTime.getTime()) ||
@@ -316,14 +325,7 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
       setDraftRange(null);
       return;
     }
-    setDraftRange({
-      id: 'reservation-draft',
-      start: startTime.toISOString(),
-      end: endTime.toISOString(),
-      display: 'background',
-      className: 'reservation-event-draft',
-      color: '#0d6efd',
-    });
+    setDraftRange(buildDraftRange(startTime, endTime, mode));
   };
 
   /** Opens the editor for an existing reservation owned by the current user. */
@@ -344,6 +346,7 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
     updateDraftRange(
       formatDateTimeInZone(new Date(occurrenceStart), zone),
       formatDateTimeInZone(new Date(occurrenceEnd), zone),
+      'edit',
       zone
     );
   };
@@ -376,6 +379,7 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
 
   /** Shows reservation details when a calendar event is clicked. */
   const handleEventClick = ({event}) => {
+    if (event.id === 'reservation-draft') return;
     setPopupAnchor(null);
     setPopupPosition(null);
     setSelectedReservationId(event.extendedProps.reservationId);
@@ -460,198 +464,184 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
   }, [popupAnchor, popupMode, start, end, error]);
 
   return <div className='my-2 reservation-calendar'>
-    <Button
-      variant='outline-secondary'
-      size='sm'
-      aria-expanded={expanded}
-      onClick={() => setExpanded(!expanded)}
-    >
-      Reservations ({upcoming.length})
-    </Button>
-    <Collapse in={expanded}>
-      <div>
-        <Card className='mt-2'>
-          <Card.Body ref={calendarBodyRef} className='reservation-calendar-body'>
-            <Card.Title as='h6'>Robot reservations</Card.Title>
-            <div className='text-muted small mb-2'>
-              Click a time slot or drag to select a duration. Drag your reservations to reschedule. Click an event to view or cancel it; team reservations are read-only. Times use your local timezone.
-            </div>
-            {feedback &&
-              <Alert variant={feedback.variant} className='py-2'>
-                {feedback.message}
-              </Alert>
-            }
-            <FullCalendar
-              ref={calendarRef}
-              colorScheme={darkMode ? 'dark' : 'light'}
-              plugins={[
-                // classicThemePlugin,
-                themePlugin,
-                dayGridPlugin,
-                interactionPlugin,
-                timeGridPlugin,
-              ]}
-              initialView='timeGridWeek'
-              headerToolbar={{
-                left: 'prev,next today',
-                center: 'title',
-                right: 'timeGridWeek,dayGridMonth',
-              }}
-              toolbarClass='reservation-calendar-toolbar'
-              toolbarTitleClass='reservation-calendar-toolbar-title'
-              dayCellClass='reservation-calendar-day-cell'
-              todayText='Today'
-              weekTextLong='Week'
-              monthText='Month'
-              slotDuration='00:30:00'
-              slotHeaderInterval='01:00:00'
-              allDaySlot={false}
-              selectable
-              selectMirror
-              select={handleSelect}
-              selectAllow={({allDay}) => !allDay}
-              editable
-              eventStartEditable
-              eventDurationEditable={false}
-              eventAllow={(_, event) =>
-                event.extendedProps.by === currentUser &&
-                currentUser !== 'Anonymous'
-              }
-              events={events}
-              datesSet={handleDatesSet}
-              dateClick={handleDateClick}
-              eventClick={handleEventClick}
-              eventDrop={handleEventDrop}
-              dayMaxEvents
-              height='auto'
-              // height='70vh'
-              nowIndicator={true}
-            />
-            {popupMode &&
-              <div
-                className={`reservation-popup-backdrop${popupMode === 'create' ? ' reservation-popup-backdrop-anchored' : ''}`}
-                onClick={closePopup}
-              >
-                <Card
-                  ref={popupRef}
-                  className='reservation-popup'
-                  style={popupMode === 'create' && popupPosition ? {
-                    left: popupPosition.left,
-                    top: popupPosition.top,
-                  } : undefined}
-                  role='dialog'
-                  aria-modal='true'
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <Card.Body>
-                    {popupMode === 'create' || popupMode === 'edit' ?
-                      <>
-                        <Card.Title as='h6'>
-                          {popupMode === 'edit' ? 'Edit reservation' : 'New reservation'}
-                        </Card.Title>
-                        <Form onSubmit={createReservation}>
-                          <Form.Group className='mb-2'>
-                            <Form.Label>Start ({timeZone})</Form.Label>
-                            <Form.Control
-                              type='datetime-local'
-                              value={start}
-                              onChange={(event) => {
-                                setStart(event.target.value);
-                                updateDraftRange(event.target.value, end);
-                              }}
-                              required
-                            />
-                          </Form.Group>
-                          <Form.Group className='mb-2'>
-                            <Form.Label>End ({timeZone})</Form.Label>
-                            <Form.Control
-                              type='datetime-local'
-                              value={end}
-                              onChange={(event) => {
-                                setEnd(event.target.value);
-                                updateDraftRange(start, event.target.value);
-                              }}
-                              required
-                            />
-                          </Form.Group>
-                          <Form.Check
-                            className='mb-2'
-                            type='checkbox'
-                            label='Repeat weekly (no end date)'
-                            checked={repeatWeekly}
-                            onChange={(event) => setRepeatWeekly(event.target.checked)}
-                          />
-                          <Form.Group className='mb-2'>
-                            <Form.Label>Description (optional)</Form.Label>
-                            <Form.Control
-                              type='text'
-                              value={message}
-                              onChange={(event) => setMessage(event.target.value)}
-                              placeholder='What will you use the robot for?'
-                            />
-                          </Form.Group>
-                          {error && <Alert variant='danger'>{error}</Alert>}
-                          <div className='d-flex justify-content-end gap-2'>
-                            <Button
-                              type='button'
-                              variant='secondary'
-                              onClick={closePopup}
-                            >
-                              Cancel
-                            </Button>
-                            <Button type='submit'>
-                              {popupMode === 'edit' ? 'Save changes' : 'Reserve robot'}
-                            </Button>
-                          </div>
-                        </Form>
-                      </> :
-                      selectedReservation ?
-                        <>
-                          <Card.Title as='h6'>Reservation details</Card.Title>
-                          <p>
-                            {formatTime(selectedOccurrence?.start || selectedReservation.start)} – {formatTime(selectedOccurrence?.end || selectedReservation.end)}
-                          </p>
-                          {selectedReservation.recurrence?.frequency === 'weekly' &&
-                            <p>Repeats weekly with no end date. Editing or canceling affects the entire series.</p>
-                          }
-                          <p>
-                            {selectedReservation.by === currentUser ? 'Reserved by you' : `Reserved by ${selectedReservation.by || 'a team member'}`}
-                          </p>
-                          {selectedReservation.message && <p>{selectedReservation.message}</p>}
-                          <div className='d-flex justify-content-end gap-2'>
-                            <Button
-                              variant='secondary'
-                              onClick={closePopup}
-                            >
-                              Close
-                            </Button>
-                            {selectedReservation.by === currentUser &&
-                              <Button
-                                variant='outline-primary'
-                                onClick={openEditPopup}
-                              >
-                                Edit
-                              </Button>
-                            }
-                            {selectedReservation.by === currentUser &&
-                              <Button
-                                variant='danger'
-                                onClick={() => cancelReservation(selectedReservationId)}
-                              >
-                                Cancel reservation
-                              </Button>
-                            }
-                          </div>
-                        </> :
-                        <p>Reservation no longer exists.</p>
-                    }
-                  </Card.Body>
-                </Card>
-              </div>
-            }
-          </Card.Body>
-        </Card>
+    <div ref={calendarBodyRef} className='reservation-calendar-body'>
+      <h6>Robot reservations</h6>
+      <div className='text-muted small mb-2'>
+        Click a time slot or drag to select a duration. Drag your reservations to reschedule. Click an event to view or cancel it; team reservations are read-only. Times use your local timezone.
       </div>
-    </Collapse>
+      {feedback &&
+        <Alert variant={feedback.variant} className='py-2'>
+          {feedback.message}
+        </Alert>
+      }
+      <FullCalendar
+        ref={calendarRef}
+        colorScheme={darkMode ? 'dark' : 'light'}
+        plugins={[
+          // classicThemePlugin,
+          themePlugin,
+          dayGridPlugin,
+          interactionPlugin,
+          timeGridPlugin,
+        ]}
+        initialView='timeGridWeek'
+        headerToolbar={{
+          left: 'prev,next today',
+          center: 'title',
+          right: 'timeGridWeek,dayGridMonth',
+        }}
+        toolbarClass='reservation-calendar-toolbar'
+        toolbarTitleClass='reservation-calendar-toolbar-title'
+        dayCellClass='reservation-calendar-day-cell'
+        todayText='Today'
+        weekTextLong='Week'
+        monthText='Month'
+        slotDuration='00:30:00'
+        slotHeaderInterval='01:00:00'
+        allDaySlot={false}
+        selectable
+        selectMirror
+        select={handleSelect}
+        selectAllow={({allDay}) => !allDay}
+        editable
+        eventStartEditable
+        eventDurationEditable={false}
+        eventAllow={(_, event) =>
+          event.extendedProps.by === currentUser &&
+          currentUser !== 'Anonymous'
+        }
+        events={events}
+        datesSet={handleDatesSet}
+        dateClick={handleDateClick}
+        eventClick={handleEventClick}
+        eventDrop={handleEventDrop}
+        dayMaxEvents
+        height='auto'
+        // height='70vh'
+        nowIndicator={true}
+      />
+      {popupMode &&
+        <div
+          className={`reservation-popup-backdrop${popupMode === 'create' ? ' reservation-popup-backdrop-anchored' : ''}`}
+          onClick={closePopup}
+        >
+          <Card
+            ref={popupRef}
+            className='reservation-popup'
+            style={popupMode === 'create' && popupPosition ? {
+              left: popupPosition.left,
+              top: popupPosition.top,
+            } : undefined}
+            role='dialog'
+            aria-modal='true'
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Card.Body>
+              {popupMode === 'create' || popupMode === 'edit' ?
+                <>
+                  <Card.Title as='h6'>
+                    {popupMode === 'edit' ? 'Edit reservation' : 'New reservation'}
+                  </Card.Title>
+                  <Form onSubmit={createReservation}>
+                    <Form.Group className='mb-2'>
+                      <Form.Label>Start ({timeZone})</Form.Label>
+                      <Form.Control
+                        type='datetime-local'
+                        value={start}
+                        onChange={(event) => {
+                          setStart(event.target.value);
+                          updateDraftRange(event.target.value, end, popupMode);
+                        }}
+                        required
+                      />
+                    </Form.Group>
+                    <Form.Group className='mb-2'>
+                      <Form.Label>End ({timeZone})</Form.Label>
+                      <Form.Control
+                        type='datetime-local'
+                        value={end}
+                        onChange={(event) => {
+                          setEnd(event.target.value);
+                          updateDraftRange(start, event.target.value, popupMode);
+                        }}
+                        required
+                      />
+                    </Form.Group>
+                    <Form.Check
+                      className='mb-2'
+                      type='checkbox'
+                      label='Repeat weekly (no end date)'
+                      checked={repeatWeekly}
+                      onChange={(event) => setRepeatWeekly(event.target.checked)}
+                    />
+                    <Form.Group className='mb-2'>
+                      <Form.Label>Description (optional)</Form.Label>
+                      <Form.Control
+                        type='text'
+                        value={message}
+                        onChange={(event) => setMessage(event.target.value)}
+                        placeholder='What will you use the robot for?'
+                      />
+                    </Form.Group>
+                    {error && <Alert variant='danger'>{error}</Alert>}
+                    <div className='d-flex justify-content-end gap-2'>
+                      <Button
+                        type='button'
+                        variant='secondary'
+                        onClick={closePopup}
+                      >
+                        Cancel
+                      </Button>
+                      <Button type='submit'>
+                        {popupMode === 'edit' ? 'Save changes' : 'Reserve robot'}
+                      </Button>
+                    </div>
+                  </Form>
+                </> :
+                selectedReservation ?
+                  <>
+                    <Card.Title as='h6'>Reservation details</Card.Title>
+                    <p>
+                      {formatTime(selectedOccurrence?.start || selectedReservation.start)} – {formatTime(selectedOccurrence?.end || selectedReservation.end)}
+                    </p>
+                    {selectedReservation.recurrence?.frequency === 'weekly' &&
+                      <p>Repeats weekly with no end date. Editing or canceling affects the entire series.</p>
+                    }
+                    <p>
+                      {selectedReservation.by === currentUser ? 'Reserved by you' : `Reserved by ${selectedReservation.by || 'a team member'}`}
+                    </p>
+                    {selectedReservation.message && <p>{selectedReservation.message}</p>}
+                    <div className='d-flex justify-content-end gap-2'>
+                      <Button
+                        variant='secondary'
+                        onClick={closePopup}
+                      >
+                        Close
+                      </Button>
+                      {selectedReservation.by === currentUser &&
+                        <Button
+                          variant='outline-primary'
+                          onClick={openEditPopup}
+                        >
+                          Edit
+                        </Button>
+                      }
+                      {selectedReservation.by === currentUser &&
+                        <Button
+                          variant='danger'
+                          onClick={() => cancelReservation(selectedReservationId)}
+                        >
+                          Cancel reservation
+                        </Button>
+                      }
+                    </div>
+                  </> :
+                  <p>Reservation no longer exists.</p>
+              }
+            </Card.Body>
+          </Card>
+        </div>
+      }
+    </div>
   </div>;
 };

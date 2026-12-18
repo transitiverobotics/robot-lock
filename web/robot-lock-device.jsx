@@ -5,9 +5,9 @@ import _ from 'lodash';
 import { createWebComponent, useTransitive, getLogger, decodeJWT }
   from '@transitive-sdk/utils-web';
 
-import './styles.css';
-import { Lock } from './Lock';
-import { Reservations } from './Reservations';
+import './components/styles.css';
+import { Lock } from './components/Lock';
+import { Reservations } from './components/Reservations';
 
 const log = getLogger('robot-lock');
 log.setLevel('debug');

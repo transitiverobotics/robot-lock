@@ -25,7 +25,7 @@
 }
 
 .reservation-calendar .reservation-event-draft {
-  opacity: 0.35;
+  opacity: 0.65;
 }
 
 .reservation-calendar .reservation-calendar-day-cell:hover {

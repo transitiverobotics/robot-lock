@@ -3,7 +3,7 @@ import _ from 'lodash';
 
 import { createWebComponent, useTransitive, getLogger, pathToTopic, decodeJWT, mergeVersions}
   from '@transitive-sdk/utils-web';
-import { Lock } from './Lock';
+import { Lock } from './components/Lock';
 import { Col, Container, Row, Stack } from 'react-bootstrap';
 
 const log = getLogger('webrtc-video');
