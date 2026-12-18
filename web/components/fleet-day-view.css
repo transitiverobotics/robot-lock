@@ -59,6 +59,11 @@
 .fleet-day-track {
   position: relative;
   flex-grow: 1;
+  /* The track doubles as a drag-to-create surface. */
+  cursor: crosshair;
+  /* Let vertical page scrolling pass through; horizontal gestures drag. */
+  touch-action: pan-y;
+  user-select: none;
   /* One subtle vertical grid line per hour. */
   background-image: repeating-linear-gradient(
     to right,
@@ -72,6 +77,7 @@
 .fleet-day-track-header {
   height: 1.5rem;
   background-image: none;
+  cursor: default;
 }
 
 .fleet-day-hour-label {
@@ -129,4 +135,27 @@
   background-color: #dc3545;
   z-index: 1;
   pointer-events: none;
+}
+
+/* Live preview of the time range selected by dragging on a track. */
+.fleet-day-drag-preview {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  background-color: rgba(13, 110, 253, 0.12);
+  border: 1px dashed #0d6efd;
+  border-radius: 0.3rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fleet-day-drag-preview-text {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  color: #0d6efd;
+  white-space: nowrap;
 }
