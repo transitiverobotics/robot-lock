@@ -26,38 +26,13 @@ const darkMode = window.matchMedia('(prefers-color-scheme: dark)')?.matches;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
 
-/** Pads date and time fields to two digits. */
-const pad = (value) => String(value).padStart(2, '0');
-
-/** Formats a Date as a local calendar date. */
-const toLocalDate = (date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-
-/** Formats a Date for a local datetime input. */
-const toLocalDateTime = (date) =>
-  `${toLocalDate(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-
-/** Picks a default one-hour slot when a month date is clicked. */
-const defaultTimesForDate = (dateString) => {
-  let startTime = new Date(`${dateString}T09:00`);
-  if (dateString === toLocalDate(new Date())) {
-    startTime = new Date();
-    startTime.setMinutes(0, 0, 0);
-    startTime.setHours(startTime.getHours() + 1);
-    if (toLocalDate(startTime) !== dateString) return ['', ''];
-  }
-  const endTime = new Date(startTime);
-  endTime.setHours(endTime.getHours() + 1);
-  return [toLocalDateTime(startTime), toLocalDateTime(endTime)];
-};
-
 /** Formats a reservation timestamp for display. */
 const formatTime = (time) => new Date(time).toLocaleString(undefined, {
   dateStyle: 'medium',
   timeStyle: 'short',
 });
 
-/** Checks a reservation against other upcoming one-off and weekly reservations. */
+/** Checks a reservation against other sorted one-off and weekly reservations. */
 const hasReservationConflict = (candidate, reservations, excludedId) => {
   const startTime = Date.parse(candidate.start);
   const endTime = Date.parse(candidate.end);
@@ -141,21 +116,11 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
 
   const reservations = _.get(data, topicToPath(reservationsTopic)) || {};
   const now = Date.now();
-  const upcoming = Object.entries(reservations)
-    .filter(([, reservation]) => {
-      const startTime = Date.parse(reservation?.start);
-      const endTime = Date.parse(reservation?.end);
-      if (!Number.isFinite(startTime) || !Number.isFinite(endTime) ||
-        startTime >= endTime) return false;
-      return reservation.recurrence?.frequency === 'weekly' ?
-        isValidTimeZone(reservation.recurrence.timeZone) &&
-        Boolean(getCurrentOrNextWeeklyOccurrence(reservation, new Date(now))) :
-        endTime > now;
-    })
-    .sort(([, a], [, b]) => Date.parse(a.start) - Date.parse(b.start));
+  const sorted = Object.entries(reservations)
+      .sort(([, a], [, b]) => Date.parse(a.start) - Date.parse(b.start));
 
   const events = [
-    ...upcoming.flatMap(([id, reservation]) => {
+    ...sorted.flatMap(([id, reservation]) => {
       const eventTitle = `${reservation.by === currentUser ? 'You' : reservation.by || 'Team member'}${reservation.message ? `: ${reservation.message}` : ''}${reservation.recurrence?.frequency === 'weekly' ? ' (weekly)' : ''}`;
       const eventClass = reservation.by === currentUser ?
         'reservation-event-mine' : 'reservation-event-team';
@@ -181,7 +146,7 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
     }),
     ...(draftRange ? [draftRange] : []),
   ];
-  const selectedReservation = upcoming
+  const selectedReservation = sorted
     .find(([id]) => id === selectedReservationId)?.[1];
 
   /** Validates and publishes the reservation being edited. */
@@ -191,7 +156,7 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
 
     const startTime = localDateTimeToDate(start, timeZone).getTime();
     const endTime = localDateTimeToDate(end, timeZone).getTime();
-    const existingReservation = upcoming
+    const existingReservation = sorted
       .find(([id]) => id === editingReservationId)?.[1];
     const canKeepPastStart = existingReservation &&
       Date.parse(existingReservation.start) <= Date.now();
@@ -218,7 +183,7 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
       setError('A weekly reservation must be shorter than one week.');
       return;
     }
-    if (hasReservationConflict(candidate, upcoming, editingReservationId)) {
+    if (hasReservationConflict(candidate, sorted, editingReservationId)) {
       setError('That time overlaps with an existing reservation.');
       return;
     }
@@ -351,24 +316,15 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
     );
   };
 
-  /** Opens a one-hour reservation popup for a clicked calendar date or slot. */
-  const handleDateClick = ({date, allDay, jsEvent}) => {
-    calendarRef.current?.getApi().gotoDate(date);
-    if (allDay) {
-      const [startValue, endValue] = defaultTimesForDate(toLocalDate(date));
-      if (!startValue || !endValue) {
-        setFeedback({
-          variant: 'warning',
-          message: 'Choose a time in Week view to reserve today.',
-        });
-        return;
-      }
-      openCreatePopup(new Date(startValue), new Date(endValue), jsEvent);
-    } else {
-      const endTime = new Date(date);
-      endTime.setHours(endTime.getHours() + 1);
-      openCreatePopup(date, endTime, jsEvent);
+  /** Opens the clicked Month-view day, or a one-hour reservation popup for a clicked slot. */
+  const handleDateClick = ({date, view, jsEvent}) => {
+    if (view?.type === 'dayGridMonth') {
+      calendarRef.current?.getApi().changeView('timeGridDay', date);
+      return;
     }
+    const endTime = new Date(date);
+    endTime.setHours(endTime.getHours() + 1);
+    openCreatePopup(date, endTime, jsEvent);
   };
 
   /** Opens the reservation popup for a dragged calendar range. */
@@ -397,7 +353,7 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
   /** Persists an owner's dragged reservation with its new time. */
   const handleEventDrop = ({event, revert}) => {
     const id = event.extendedProps.reservationId;
-    const reservation = upcoming.find(([reservationId]) => reservationId === id)?.[1];
+    const reservation = sorted.find(([reservationId]) => reservationId === id)?.[1];
     if (!reservation || reservation.by !== currentUser ||
       !event.start || !event.end) {
       revert();
@@ -414,7 +370,7 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
     if ((!isWeekly && Date.parse(candidate.start) <= Date.now()) ||
       Date.parse(candidate.end) <= Date.parse(candidate.start) ||
       hasWeeklySelfOverlap(candidate) ||
-      hasReservationConflict(candidate, upcoming, id)) {
+      hasReservationConflict(candidate, sorted, id)) {
       revert();
       setFeedback({
         variant: 'warning',
@@ -467,7 +423,7 @@ export const Reservations = ({mqttSync, data, prefixVersion, currentUser}) => {
     <div ref={calendarBodyRef} className='reservation-calendar-body'>
       <h6>Robot reservations</h6>
       <div className='text-muted small mb-2'>
-        Click a time slot or drag to select a duration. Drag your reservations to reschedule. Click an event to view or cancel it; team reservations are read-only. Times use your local timezone.
+        Click a time slot or drag to select a duration; in Month view, click a day to open it. Drag your reservations to reschedule. Click an event to view or cancel it; team reservations are read-only. Times use your local timezone.
       </div>
       {feedback &&
         <Alert variant={feedback.variant} className='py-2'>
