@@ -114,6 +114,8 @@
 
 .fleet-day-block-mine {
   background-color: #0d6efd;
+  /* Own reservations open the edit dialog when clicked. */
+  cursor: pointer;
 }
 
 .fleet-day-block-team {

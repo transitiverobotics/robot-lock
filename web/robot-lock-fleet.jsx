@@ -136,12 +136,27 @@ const FleetReservations = ({jwt, id, host, ssl}) => {
     });
   };
 
+  /** Publishes a reservation edited from the fleet day view to that robot's topic. */
+  const handleUpdateReservation = (robotId, reservationId, reservation) => {
+    const topic =
+      `/${id}/${robotId}/${scope}/${capabilityName}/${TR_PKG_VERSION_NS}/reservations/${reservationId}`;
+    mqttSync.publish(topic, {atomic: true});
+    mqttSync.data.update(topic, {
+      by: currentUser,
+      start: reservation.start,
+      end: reservation.end,
+      message: reservation.message,
+      recurrence: reservation.recurrence,
+    });
+  };
+
   return <Container fluid className='p-3'>
     <FleetDayView
       robots={robotsForView}
       reservationsByRobot={reservationsByRobot}
       currentUser={currentUser}
       onCreateReservation={handleCreateReservation}
+      onUpdateReservation={handleUpdateReservation}
     />
   </Container>;
 };

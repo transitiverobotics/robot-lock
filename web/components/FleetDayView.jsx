@@ -65,6 +65,7 @@ const getDayOccurrences = (reservations, dayStart, dayEnd) => {
     dayOccurrences.forEach((occurrence) => {
       occurrences.push({
         key: `${id}-${occurrence.start.getTime()}`,
+        id,
         by: reservation.by,
         message: reservation.message,
         start: occurrence.start,
@@ -95,7 +96,8 @@ const packLanes = (occurrences) => {
 
 /** A single-day timeline of reservations, one row per robot. */
 export const FleetDayView = ({
-  robots, reservationsByRobot, currentUser, onCreateReservation,
+  robots, reservationsByRobot, currentUser,
+  onCreateReservation, onUpdateReservation,
 }) => {
   const [selectedDate, setSelectedDate] = useState(() => startOfDay(new Date()));
   const [now, setNow] = useState(() => new Date());
@@ -276,7 +278,9 @@ export const FleetDayView = ({
     const containerRect = containerRef.current?.getBoundingClientRect();
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     setDialog({
+      mode: 'create',
       robotId: robot.id,
+      reservationId: null,
       values: {
         start: formatDateTimeInZone(new Date(startMs), zone),
         end: formatDateTimeInZone(new Date(endMs), zone),
@@ -292,6 +296,31 @@ export const FleetDayView = ({
     setFeedback(null);
   };
 
+  /** Opens the edit dialog when the current user clicks their own block. */
+  const handleBlockClick = (robot, occurrence) => {
+    // Reservations owned by others are read-only.
+    if (occurrence.by !== currentUser) return;
+    const reservation = reservationsByRobot[robot.id]?.[occurrence.id];
+    if (!reservation) return; // Stale occurrence; the series was removed.
+    const zone = reservation.recurrence?.timeZone ||
+      Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    setDialog({
+      mode: 'edit',
+      robotId: robot.id,
+      reservationId: occurrence.id,
+      values: {
+        start: formatDateTimeInZone(occurrence.start, zone),
+        end: formatDateTimeInZone(occurrence.end, zone),
+        repeatWeekly: reservation.recurrence?.frequency === 'weekly',
+        message: reservation.message || '',
+        timeZone: zone,
+      },
+      // The edit dialog is a centered modal; no anchor needed.
+      anchor: null,
+    });
+    setFeedback(null);
+  };
+
   /** Publishes a newly created reservation and confirms it with feedback. */
   const handleCreateReservation = (robotId, reservation) => {
     onCreateReservation?.(robotId, reservation);
@@ -299,6 +328,15 @@ export const FleetDayView = ({
     const range = `${formatShortTime(new Date(reservation.start))} – ` +
       `${formatShortTime(new Date(reservation.end))}`;
     setFeedback({variant: 'success', message: `Reservation added (${range}).`});
+  };
+
+  /** Publishes an edited reservation and confirms it with feedback. */
+  const handleEditReservation = (robotId, reservationId, reservation) => {
+    onUpdateReservation?.(robotId, reservationId, reservation);
+    setDialog(null);
+    const range = `${formatShortTime(new Date(reservation.start))} – ` +
+      `${formatShortTime(new Date(reservation.end))}`;
+    setFeedback({variant: 'success', message: `Reservation updated (${range}).`});
   };
 
   const robotRows = robots.map((robot) => {
@@ -418,7 +456,8 @@ export const FleetDayView = ({
                 top: `${TRACK_PADDING + occurrence.lane * LANE_HEIGHT}px`,
                 height: `${BLOCK_HEIGHT}px`,
               }}
-              title={`${label}\n${timeRange}${occurrence.isWeekly ? ' (repeats weekly)' : ''}`}
+              title={`${label}\n${timeRange}${occurrence.isWeekly ? ' (repeats weekly)' : ''}${isMine ? '\nClick to edit' : ''}`}
+              onClick={() => handleBlockClick(robot, occurrence)}
             >
               <span className='fleet-day-block-text'>{label}</span>
             </div>;
@@ -428,10 +467,13 @@ export const FleetDayView = ({
     )}
     {dialog &&
       <ReservationDialog
-        mode='create'
+        mode={dialog.mode}
         initialValues={dialog.values}
         existingReservations={Object.entries(reservationsByRobot[dialog.robotId] || {})}
-        onSubmit={(reservation) => handleCreateReservation(dialog.robotId, reservation)}
+        editingReservationId={dialog.reservationId}
+        onSubmit={(reservation) => dialog.mode === 'edit' ?
+          handleEditReservation(dialog.robotId, dialog.reservationId, reservation) :
+          handleCreateReservation(dialog.robotId, reservation)}
         onClose={() => setDialog(null)}
         anchor={dialog.anchor}
         bodyRef={containerRef}
